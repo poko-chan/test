@@ -1,0 +1,2978 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2026年度1年生2学期期末考査 - 歴史プリント</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@500;700&display=swap" rel="stylesheet" />
+  <!-- PDF直接生成用ライブラリ -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      /* 生成り色（Kinari / Ecru）カラーパレット */
+      --bg-canvas: #f3efe6;       /* 机・キャンバス背景（落ち着いた生成り） */
+      --bg-surface: #faf8f3;      /* ツールバー・サイドバー（明るい生成り） */
+      --bg-subtle: #ede8dd;       /* 選択中・ホバー背景（亜麻色） */
+      --bg-paper: #fffef9;        /* プリント用紙（和紙アイボリー） */
+      --border-light: #e2dcd0;    /* 繊細な区切り線 */
+      --border-medium: #cfc7b8;   /* 強調枠線 */
+      --text-primary: #2c2a26;    /* 墨色（メインテキスト） */
+      --text-secondary: #68635a;  /* 鈍色（サブテキスト） */
+      --text-muted: #948e83;      /* 薄墨（補助テキスト） */
+      --accent: #2f5670;          /* 藍鼠・スレートブルー（知的なアクセント） */
+      --accent-soft: #e6ecf0;     /* 淡い藍色背景 */
+      --vermilion: #c63d35;       /* 朱赤（赤シート・重要語句） */
+      --vermilion-soft: #fbf0ef;  /* 淡い朱色背景 */
+      --highlight: #f5e6a3;       /* 検索ハイライト（山吹の淡色） */
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Inter", "Noto Sans JP", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ミニマルなスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(104, 99, 90, 0.22);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(104, 99, 90, 0.4);
+    }
+
+    /* ===== 上部ツールバー（シンプル＆フラット） ===== */
+    .toolbar {
+      height: 50px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+      z-index: 40;
+      flex-shrink: 0;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .doc-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      letter-spacing: 0.02em;
+      padding-left: 4px;
+    }
+
+    .tb-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      height: 31px;
+      padding: 0 10px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .tb-btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .tb-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .tb-btn.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* セグメント表示切替 */
+    .segmented-group {
+      display: inline-flex;
+      background: var(--bg-subtle);
+      padding: 2px;
+      border-radius: 7px;
+      border: 1px solid var(--border-light);
+    }
+
+    .seg-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      height: 25px;
+      padding: 0 9px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .seg-btn.active {
+      background: var(--bg-paper);
+      color: var(--text-primary);
+      font-weight: 600;
+      box-shadow: 0 1px 2px rgba(44, 42, 38, 0.08);
+    }
+
+    /* 赤シートボタン */
+    .tb-btn.red-sheet-btn {
+      border-color: var(--border-light);
+      color: var(--vermilion);
+    }
+
+    .tb-btn.red-sheet-btn:hover {
+      background: var(--vermilion-soft);
+    }
+
+    .tb-btn.red-sheet-active {
+      background: var(--vermilion);
+      color: #fffef9;
+      border-color: var(--vermilion);
+      font-weight: 600;
+    }
+
+    /* 検索ボックス */
+    .search-box {
+      display: flex;
+      align-items: center;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      height: 31px;
+      padding: 0 8px;
+      gap: 5px;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--accent);
+    }
+
+    .search-box input {
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      font-size: 12px;
+      width: 115px;
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-box input:focus {
+      outline: none;
+    }
+
+    .search-clear {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 13px;
+      display: none;
+      padding: 0 2px;
+    }
+
+    .search-clear.visible {
+      display: inline;
+    }
+
+    .search-count {
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    /* ===== メインワークスペース ===== */
+    .workspace {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ===== 左サイドバー（すっきりした細線リスト） ===== */
+    .sidebar-left {
+      width: 244px;
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 12px 10px;
+      gap: 4px;
+      flex-shrink: 0;
+      transition: margin-left 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .sidebar-left.collapsed {
+      margin-left: -244px;
+    }
+
+    .sidebar-header {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      letter-spacing: 0.04em;
+      padding: 2px 6px 9px;
+      margin-bottom: 4px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .thumb-card {
+      background: transparent;
+      border: 1px solid transparent;
+      border-left: 2.5px solid transparent;
+      border-radius: 6px;
+      padding: 8px 9px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .thumb-card:hover {
+      background: var(--bg-subtle);
+    }
+
+    .thumb-card.active {
+      background: var(--bg-paper);
+      border-color: var(--border-light);
+      border-left-color: var(--accent);
+    }
+
+    .thumb-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+    }
+
+    .thumb-pnum {
+      color: var(--accent);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .thumb-print-no {
+      color: var(--text-muted);
+      font-size: 10.5px;
+    }
+
+    .thumb-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1.45;
+    }
+
+    .thumb-meta {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* ===== 中央プリント表示エリア ===== */
+    .viewer-stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: var(--bg-canvas);
+    }
+
+    .viewer-canvas {
+      flex: 1;
+      overflow: auto;
+      padding: 24px 24px 86px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      scroll-behavior: smooth;
+    }
+
+    .sheet-sizer {
+      position: relative;
+      flex-shrink: 0;
+      margin: 0 auto;
+    }
+
+    .sheet-wrapper {
+      transform-origin: top left;
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+
+    /* 下部フローティング操作バー（生成りガラス調） */
+    .floating-dock {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(250, 248, 243, 0.94);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border-medium);
+      border-radius: 999px;
+      padding: 4px 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 4px 16px rgba(44, 42, 38, 0.08);
+      z-index: 30;
+    }
+
+    .dock-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-primary);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease;
+    }
+
+    .dock-btn:hover:not(:disabled) {
+      background: var(--bg-subtle);
+    }
+
+    .dock-btn:disabled {
+      opacity: 0.3;
+      cursor: not-allowed;
+    }
+
+    .dock-fit-btn {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      color: var(--text-secondary);
+      height: 25px;
+      padding: 0 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .dock-fit-btn:hover {
+      background: var(--border-light);
+      color: var(--text-primary);
+    }
+
+    .dock-divider {
+      width: 1px;
+      height: 16px;
+      background: var(--border-light);
+      margin: 0 2px;
+    }
+
+    .page-indicator {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .page-input {
+      width: 32px;
+      height: 24px;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-medium);
+      border-radius: 4px;
+      color: var(--text-primary);
+      text-align: center;
+      font-weight: 600;
+      font-size: 12px;
+    }
+
+    .page-input:focus {
+      outline: 1px solid var(--accent);
+    }
+
+    .zoom-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      min-width: 40px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-secondary);
+    }
+
+    /* ===== プリント用紙本体（和紙風生成りA4シート） ===== */
+    .print-sheet {
+      width: 794px;
+      min-height: 1123px;
+      background: var(--bg-paper);
+      color: var(--text-primary);
+      border-radius: 2px;
+      box-shadow: 0 6px 24px rgba(44, 42, 38, 0.08), 0 0 0 1px var(--border-light);
+      padding: 34px 40px 42px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      line-height: 1.7;
+      font-size: 14px;
+    }
+
+    .print-sheet::before {
+      content: "";
+      position: absolute;
+      inset: 14px;
+      border: 1px solid var(--border-light);
+      pointer-events: none;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: stretch;
+      border: 1.5px solid var(--text-primary);
+      margin-bottom: 14px;
+      background: var(--bg-surface);
+    }
+
+    .sheet-no {
+      background: var(--text-primary);
+      color: var(--bg-paper);
+      font-size: 21px;
+      font-weight: 700;
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 1px;
+    }
+
+    .sheet-title-area {
+      flex: 1;
+      padding: 8px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .sheet-meta-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      border-bottom: 1px dashed var(--border-medium);
+      padding-bottom: 3px;
+      margin-bottom: 4px;
+    }
+
+    .sheet-main-title {
+      font-size: 18.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: 0.02em;
+    }
+
+    .goal-box {
+      border: 1px solid var(--border-medium);
+      background: var(--bg-surface);
+      padding: 7px 12px;
+      border-radius: 4px;
+      margin-bottom: 14px;
+      font-size: 13px;
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+
+    .goal-label {
+      font-weight: 700;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .section-heading {
+      background: var(--bg-subtle);
+      border-left: 4px solid var(--text-primary);
+      padding: 5px 10px;
+      font-weight: 700;
+      font-size: 14px;
+      margin: 14px 0 10px;
+      color: var(--text-primary);
+    }
+
+    .timeline-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 8px;
+      padding-left: 4px;
+    }
+
+    .year-badge {
+      background: var(--bg-paper);
+      border: 1px solid var(--text-secondary);
+      border-radius: 3px;
+      padding: 1px 7px;
+      font-weight: 700;
+      font-size: 12.5px;
+      white-space: nowrap;
+      color: var(--text-primary);
+      min-width: 66px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .year-badge.star {
+      background: #f8f0d8;
+      border-color: #b58932;
+    }
+
+    /* 空欄解答（朱書き風） */
+    .blank {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      border-bottom: 1.5px solid var(--vermilion);
+      background: var(--vermilion-soft);
+      color: var(--vermilion);
+      font-weight: 700;
+      padding: 0 7px;
+      margin: 0 2px;
+      border-radius: 3px 3px 0 0;
+      cursor: pointer;
+      transition: all 0.16s ease;
+      position: relative;
+    }
+
+    .blank:hover {
+      background: #f7e1df;
+    }
+
+    .blank-num {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+      font-weight: 600;
+    }
+
+    /* 赤シートモード */
+    body.red-sheet-on .blank .blank-text {
+      color: transparent;
+      background: var(--vermilion);
+      border-radius: 2px;
+      user-select: none;
+      padding: 0 4px;
+    }
+
+    body.red-sheet-on .blank:hover .blank-text,
+    body.red-sheet-on .blank.revealed .blank-text {
+      color: var(--vermilion);
+      background: transparent;
+      padding: 0;
+    }
+
+    .handwritten-note {
+      color: var(--vermilion);
+      font-weight: 600;
+      font-size: 12.5px;
+      background: var(--vermilion-soft);
+      border: 1px dashed #e2a5a0;
+      padding: 3px 8px;
+      border-radius: 4px;
+      display: inline-block;
+      margin: 2px 0;
+    }
+
+    .sub-list {
+      margin-left: 76px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+    }
+
+    .summary-bar {
+      margin-top: 12px;
+      border: 1.5px solid var(--text-primary);
+      background: #f9f5e8;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+
+    .print-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 12.5px;
+    }
+
+    .print-table th,
+    .print-table td {
+      border: 1px solid var(--text-secondary);
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    .print-table th {
+      background: var(--bg-subtle);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .figure-card {
+      border: 1px solid var(--border-medium);
+      background: var(--bg-surface);
+      border-radius: 5px;
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 8px 0;
+    }
+
+    .figure-icon {
+      width: 46px;
+      height: 46px;
+      background: var(--bg-subtle);
+      border-radius: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+      border: 1px solid var(--border-light);
+    }
+
+    .figure-caption {
+      font-size: 12px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+    }
+
+    .sheet-footer {
+      margin-top: 18px;
+      padding-top: 8px;
+      border-top: 1px solid var(--text-secondary);
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .primary-source-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-medium);
+      border-left: 3px solid var(--text-secondary);
+      padding: 7px 11px;
+      font-family: "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif;
+      font-size: 12.5px;
+      margin: 5px 0 10px;
+      color: var(--text-primary);
+    }
+
+    mark.search-hl {
+      background: var(--highlight);
+      color: var(--text-primary);
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+
+    /* ===== 保存ボタン＆ダウンロードモーダル（生成りミニマル） ===== */
+    .tb-btn.download-cta {
+      background: var(--accent);
+      color: #fffef9;
+      border-color: var(--accent);
+      font-weight: 600;
+      padding: 0 13px;
+    }
+
+    .tb-btn.download-cta:hover {
+      background: #244358;
+      color: #fffef9;
+    }
+
+    .dl-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(44, 42, 38, 0.42);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 70;
+    }
+
+    .dl-modal-backdrop.open {
+      display: flex;
+    }
+
+    .dl-modal {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-medium);
+      border-radius: 12px;
+      box-shadow: 0 18px 48px rgba(44, 42, 38, 0.22);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .dl-modal-header {
+      padding: 14px 18px;
+      background: var(--bg-paper);
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dl-modal-title {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .dl-modal-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .dl-modal-close {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dl-modal-close:hover {
+      background: var(--bg-subtle);
+      color: var(--text-primary);
+    }
+
+    .dl-modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .dl-section-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-secondary);
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .dl-format-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .dl-format-card {
+      background: var(--bg-paper);
+      border: 1.5px solid var(--border-light);
+      border-radius: 8px;
+      padding: 10px 8px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .dl-format-card:hover {
+      background: var(--bg-subtle);
+    }
+
+    .dl-format-card.selected {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .dl-format-ext {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .dl-format-card.selected .dl-format-ext {
+      color: var(--accent);
+    }
+
+    .dl-format-desc {
+      font-size: 10.5px;
+      color: var(--text-secondary);
+    }
+
+    .dl-scope-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--bg-subtle);
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+    }
+
+    .dl-scope-tab {
+      background: transparent;
+      border: none;
+      border-radius: 6px;
+      padding: 7px 6px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .dl-scope-tab.selected {
+      background: var(--bg-paper);
+      color: var(--text-primary);
+      font-weight: 700;
+      box-shadow: 0 1px 3px rgba(44, 42, 38, 0.1);
+    }
+
+    .dl-custom-box {
+      margin-top: 10px;
+      background: var(--bg-paper);
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      padding: 10px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .dl-custom-box.open {
+      display: flex;
+    }
+
+    .dl-custom-controls {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .dl-range-input {
+      flex: 1;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-medium);
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-size: 12px;
+      padding: 6px 9px;
+    }
+
+    .dl-range-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .dl-mini-btn {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      color: var(--text-secondary);
+      border-radius: 6px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .dl-mini-btn:hover {
+      background: var(--border-light);
+      color: var(--text-primary);
+    }
+
+    .dl-page-checklist {
+      max-height: 210px;
+      overflow-y: auto;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .dl-check-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 10px;
+      border-bottom: 1px solid var(--border-light);
+      cursor: pointer;
+      font-size: 12px;
+      transition: background-color 0.12s ease;
+    }
+
+    .dl-check-row:last-child {
+      border-bottom: none;
+    }
+
+    .dl-check-row:hover {
+      background: var(--bg-subtle);
+    }
+
+    .dl-check-row.checked {
+      background: var(--accent-soft);
+    }
+
+    .dl-check-pnum {
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 34px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .dl-check-title {
+      flex: 1;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dl-modal-footer {
+      padding: 12px 18px;
+      background: var(--bg-paper);
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .dl-status-msg {
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .dl-exec-btn {
+      background: var(--accent);
+      border: none;
+      border-radius: 7px;
+      color: #fffef9;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 9px 20px;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .dl-exec-btn:hover:not(:disabled) {
+      background: #244358;
+    }
+
+    .dl-exec-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+    }
+
+    .pdf-render-stage {
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 794px;
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    @media (max-width: 860px) {
+      .sidebar-left {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        z-index: 35;
+        box-shadow: 6px 0 20px rgba(44, 42, 38, 0.1);
+      }
+      .doc-title {
+        display: none;
+      }
+      .search-box input {
+        width: 86px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 上部ツールバー -->
+  <header class="toolbar">
+    <div class="toolbar-group">
+      <button class="tb-btn active" id="toggleLeftBtn" title="目次・ページ一覧">目次</button>
+      <div class="doc-title" title="2026年度1年生2学期期末考査 - 歴史プリント">
+        1年2学期期末考査 歴史プリント
+      </div>
+    </div>
+
+    <div class="toolbar-group">
+      <div class="segmented-group" role="group" aria-label="表示モード">
+        <button class="seg-btn active" id="singleModeBtn">単ページ</button>
+        <button class="seg-btn" id="continuousModeBtn">連続表示</button>
+      </div>
+
+      <button class="tb-btn red-sheet-btn" id="redSheetBtn" title="空欄の解答を赤シートで隠して暗記テスト">赤シート</button>
+      <button class="tb-btn" id="revealAllBtn" style="display:none;" title="赤シートの解答を一括でめくる／隠す">全めくり</button>
+    </div>
+
+    <div class="toolbar-group">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="語句を検索..." />
+        <button class="search-clear" id="searchClearBtn" title="検索をクリア">×</button>
+        <span class="search-count" id="searchCount"></span>
+        <button class="search-clear" id="searchNextBtn" title="次のヒットページへ">↓</button>
+      </div>
+
+      <button class="tb-btn download-cta" id="openDownloadBtn" title="PDF・HTML・テキスト形式でダウンロード">ダウンロード</button>
+    </div>
+  </header>
+
+  <!-- ダウンロードモーダル -->
+  <div class="dl-modal-backdrop" id="downloadModal">
+    <div class="dl-modal" role="dialog" aria-modal="true" aria-labelledby="dlModalHeading">
+      <div class="dl-modal-header">
+        <div class="dl-modal-title" id="dlModalHeading">
+          <span>プリントをダウンロード</span>
+          <span class="dl-modal-badge" id="downloadCountSummary">全14ページ</span>
+        </div>
+        <button type="button" class="dl-modal-close" id="closeDownloadBtn" title="閉じる">×</button>
+      </div>
+
+      <div class="dl-modal-body">
+        <div>
+          <div class="dl-section-label"><span>1. ファイル形式を選択</span></div>
+          <div class="dl-format-grid" id="dlFormatGrid">
+            <div class="dl-format-card selected" data-format="pdf">
+              <span class="dl-format-ext">PDF (.pdf)</span>
+              <span class="dl-format-desc">A4プリント直接保存</span>
+            </div>
+            <div class="dl-format-card" data-format="html">
+              <span class="dl-format-ext">HTML (.html)</span>
+              <span class="dl-format-desc">Web教材単体保存</span>
+            </div>
+            <div class="dl-format-card" data-format="txt">
+              <span class="dl-format-ext">テキスト (.txt)</span>
+              <span class="dl-format-desc">要点・解答まとめ</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="dl-section-label">
+            <span>2. ダウンロードするページを選択</span>
+            <span id="redSheetNotice" style="color:var(--vermilion); font-weight:600; display:none;">※赤シートON状態で保存</span>
+          </div>
+          <div class="dl-scope-tabs">
+            <button type="button" class="dl-scope-tab selected" data-scope="all">全14ページ</button>
+            <button type="button" class="dl-scope-tab" data-scope="current" id="dlCurrentPageTab">現在のページ (P.1)</button>
+            <button type="button" class="dl-scope-tab" data-scope="custom">ページを指定</button>
+          </div>
+
+          <div class="dl-custom-box" id="customRangeArea">
+            <div class="dl-custom-controls">
+              <input type="text" class="dl-range-input" id="customPagesInput" placeholder="例: 1-3, 5, 8" value="1-3" />
+              <button type="button" class="dl-mini-btn" id="selectAllPagesBtn">全選択</button>
+              <button type="button" class="dl-mini-btn" id="clearAllPagesBtn">解除</button>
+            </div>
+            <div class="dl-page-checklist" id="dlPageChecklist"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dl-modal-footer">
+        <span class="dl-status-msg" id="dlStatusMsg">ブラウザから直接ファイルを保存します</span>
+        <button type="button" class="dl-exec-btn" id="executeDownloadBtn">PDFをダウンロード</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- メインワークスペース -->
+  <div class="workspace">
+    <!-- 左目次サイドバー -->
+    <aside class="sidebar-left" id="sidebarLeft">
+      <div class="sidebar-header">
+        <span>プリント目次 (全14頁)</span>
+      </div>
+      <div id="thumbList" style="display:flex; flex-direction:column; gap:4px;"></div>
+    </aside>
+
+    <!-- 中央プリントステージ -->
+    <div class="viewer-stage">
+      <main class="viewer-canvas" id="viewerCanvas"></main>
+
+      <!-- 下部フローティング操作バー -->
+      <div class="floating-dock">
+        <button class="dock-btn" id="prevPageBtn" title="前のページ (←)">◀</button>
+        <div class="page-indicator">
+          <span>P.</span>
+          <input type="number" id="pageInput" class="page-input" min="1" max="14" value="1" />
+          <span>/ 14</span>
+        </div>
+        <button class="dock-btn" id="nextPageBtn" title="次のページ (→)">▶</button>
+
+        <div class="dock-divider"></div>
+
+        <button class="dock-btn" id="zoomOutBtn" title="縮小">−</button>
+        <span class="zoom-label" id="zoomLabel">100%</span>
+        <button class="dock-btn" id="zoomInBtn" title="拡大">＋</button>
+        <button class="dock-fit-btn" id="fitWidthBtn" title="画面幅に自動調整">幅に合わせる</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 全14ページの完全解読データ (2026年度1年生2学期期末考査 - 歴史プリント.pdf 原典完全網羅版)
+    const pdfPages = [
+      {
+        page: 1,
+        printNo: "015",
+        date: "授業日 /",
+        textbook: "教科書 p.54〜55",
+        title: "藤原氏はいかにして摂関政治を確立したか？",
+        goal: "貴族がいかにして天皇を凌ぐ権力を握ったのかを理解する。",
+        answers: [
+          { num: "(1)", text: "承和（じょうわ）" },
+          { num: "(2)", text: "清和天皇" },
+          { num: "(3)", text: "藤原良房" },
+          { num: "(4)", text: "応天門（おうてんもん）" },
+          { num: "(5)", text: "伴大納言絵詞" },
+          { num: "(6)", text: "藤原基経" },
+          { num: "(7)", text: "宇多天皇" },
+          { num: "(8)", text: "藤原基経" },
+          { num: "まとめ", text: "藤原北家の氏長者が摂政・関白" },
+          { num: "ピーク", text: "頼通" }
+        ],
+        summary: "藤原北家が他氏排斥（承和の変・応天門の変）を経て、天皇の外戚（外祖父）となることで人臣初の摂政（良房）・関白（基経）となり、摂関政治を確立する流れをまとめています。",
+        notes: [
+          "承和の変（842年）：伴健岑（隠岐）・橘逸勢（伊豆）が皇太子擁立計画のため配流。",
+          "応天門の変（866年）：左大臣・源信の失脚を狙い大納言・伴善男が放火。伴善男（伊豆）・伴中庸（隠岐）・紀夏井（安房）が流罪。",
+          "望月の歌（1016年）：道長の三女・威子が後一条天皇の皇后に即位した祝宴で詠まれました。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>貴族がいかにして天皇を凌ぐ権力を握ったのかを理解する。</span>
+          </div>
+          <div style="background:var(--bg-surface); border:1px solid var(--border-light); padding:7px 12px; border-radius:4px; font-size:13px; margin-bottom:10px;">
+            <strong>【血統】</strong> 中臣鎌足 ＞ 藤原不比等 ＞ 四兄弟 ＞（北家）房前 ＞＞＞ 冬嗣 ＞ 良房 ＞ 基経 ＞＞＞＞ 道長 ＞ 頼通
+          </div>
+          <div class="section-heading">《考察①》「藤原北家の他氏排斥」に関する年表を作ってみよう！</div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 842</span>
+            <div><span class="blank"><span class="blank-num">(1)</span><span class="blank-text">承和</span></span>の変 ＝ 伴健岑（隠岐）・橘逸勢（伊豆）が皇太子擁立計画のため配流。</div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">858</span>
+            <div><span class="blank"><span class="blank-num">(2)</span><span class="blank-text">清和天皇</span></span>の即位（9歳）</div>
+          </div>
+          <div class="sub-list">
+            特徴① 経過 ＝ 外祖父である <span class="blank"><span class="blank-num">(3)</span><span class="blank-text">藤原良房</span></span>（55歳）が事実上の摂政となる。<br>
+            特徴② 意義 ＝ <strong>人臣で最初の摂政</strong>の誕生
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 866</span>
+            <div><span class="blank"><span class="blank-num">(4)</span><span class="blank-text">応天門</span></span>の変</div>
+          </div>
+          <div class="sub-list">
+            特徴① 内容 ＝ 左大臣：源信の失脚を狙い、大納言：伴善男が放火。<br>
+            特徴② 流罪 ＝ 伴善男（伊豆）・伴中庸（隠岐）・紀夏井（安房）<br>
+            特徴③ 事件を描いた絵巻物 ＝ 『<span class="blank"><span class="blank-num">(5)</span><span class="blank-text">伴大納言絵詞</span></span>』<br>
+            特徴④ 結果 ＝ 藤原良房（63歳）が<strong>正式に摂政</strong>となる。
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">884</span>
+            <div>光孝天皇の即位（55歳） ＝ 外戚である <span class="blank"><span class="blank-num">(6)</span><span class="blank-text">藤原基経</span></span>（49歳）が事実上の関白となる。</div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">887</span>
+            <div>光孝天皇の崩御</div>
+          </div>
+          <div class="sub-list">
+            特徴① <span class="blank"><span class="blank-num">(7)</span><span class="blank-text">宇多天皇</span></span>の即位（21歳）<br>
+            特徴② 結果 ＝ 外戚である <span class="blank"><span class="blank-num">(8)</span><span class="blank-text">藤原基経</span></span>（52歳）が<strong>正式に関白</strong>となる。
+          </div>
+
+          <div class="summary-bar">
+            「摂関政治とは」⇒ <span class="blank"><span class="blank-text">藤原北家の氏長者が摂政・関白</span></span> として実権を握る政治
+          </div>
+
+          <div style="margin-top:12px; padding:10px 12px; border:1px solid var(--border-medium); border-radius:4px; background:var(--bg-paper);">
+            <div style="font-weight:700; font-size:14px; margin-bottom:4px;">
+              摂関政治のピークは？ ⇒ <span class="year-badge">11c前半</span> 藤原道長・<span class="blank"><span class="blank-text">頼通</span></span> 父子のころ
+            </div>
+            <div style="font-size:12.5px; color:var(--text-secondary);">
+              〈1016〉道長の三女：威子が後一条天皇の皇后に即位した祝いの歌
+            </div>
+            <div class="primary-source-box">
+              ※ <strong>望月（もちづき）の歌</strong>：「この世をば わが世とぞ思ふ 望月の 欠けたることも 無しと思へば」
+            </div>
+          </div>
+        `
+      },
+      {
+        page: 2,
+        printNo: "016",
+        date: "授業日 9/18",
+        textbook: "教科書 p.66〜67",
+        title: "武士の発生を考える",
+        goal: "武士の登場の理由と貴族社会の中での武士の立場を理解する。",
+        answers: [
+          { num: "(1)", text: "在地領主" },
+          { num: "(2)", text: "職能人" },
+          { num: "(3)", text: "武士団" },
+          { num: "(4)", text: "棟梁（首長）" },
+          { num: "(5)", text: "源氏" },
+          { num: "(6)", text: "平氏" },
+          { num: "(7)", text: "平将門" },
+          { num: "(8)", text: "藤原純友" },
+          { num: "(9)", text: "院政" }
+        ],
+        summary: "武士誕生の2つの学説（旧説＝在地領主、新説＝職能人）と、武士団の形成（棟梁＞家子＞郎党）、10世紀中頃の承平・天慶の乱から院政開始に至る流れをまとめています。",
+        notes: [
+          "上部図版：「以前の将門の首塚」（東京都千代田区大手町）。",
+          "東国の群党：信濃・上野・甲斐・武蔵の4国で被害大。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>武士の登場の理由と貴族社会の中での武士の立場を理解する。</span>
+          </div>
+
+          <table class="print-table">
+            <tr>
+              <th style="width:36%;">学説区分</th>
+              <th>武士の本質・定義</th>
+            </tr>
+            <tr>
+              <td>○ 旧説 …… 武士 ＝ <span class="blank"><span class="blank-num">(1)</span><span class="blank-text">在地領主</span></span></td>
+              <td>→ 農民を支配し、自ら私領を開発する在地領主</td>
+            </tr>
+            <tr>
+              <td>○ 新説 …… 武士 ＝ <span class="blank"><span class="blank-num">(2)</span><span class="blank-text">職能人</span></span></td>
+              <td>→ 武芸をもって支配階級に仕える職能人・職能団体</td>
+            </tr>
+          </table>
+
+          <div class="section-heading">《考察①》「武士団の発生」について考えてみよう！</div>
+
+          <div class="timeline-row">
+            <span class="year-badge">9c中頃</span>
+            <div>東国で<strong>群党（ぐんとう）</strong>と呼ばれていた武装集団が出現</div>
+          </div>
+          <div class="sub-list">
+            結果① 鎮圧にあたる地方豪族が必要。（※信濃・上野・甲斐・武蔵の4国で被害大）<br>
+            結果② 国司や鎮守府将軍として地方へ下った貴族が任地に土着化。
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">9c末頃</span>
+            <div><span class="blank"><span class="blank-num">(3)</span><span class="blank-text">武士団</span></span> の成立</div>
+          </div>
+          <div class="sub-list">
+            特徴① 組織 ＝ <span class="blank"><span class="blank-num">(4)</span><span class="blank-text">棟梁（首長）</span></span> ＞ 家子（上級武士） ＞ 郎党（下級武士）<br>
+            特徴② 連合して地方武士団へ成長<br>
+            ☆ 良馬の産地である東国で二大武士団：<span class="blank"><span class="blank-num">(5)</span><span class="blank-text">源氏</span></span> ・ <span class="blank"><span class="blank-num">(6)</span><span class="blank-text">平氏</span></span> へ成長！
+          </div>
+
+          <div class="figure-card">
+            <div class="figure-icon">史跡</div>
+            <div class="figure-caption">
+              <strong>【プリント掲載写真】以前の「将門の首塚」</strong><br>
+              平将門の首が京都から飛来して落ちたと伝わる東京都千代田区大手町の史跡。
+            </div>
+          </div>
+
+          <div class="section-heading">《考察②》「武士の台頭」について考えてみよう！</div>
+
+          <div class="timeline-row">
+            <span class="year-badge">10c中頃</span>
+            <div><strong>承平・天慶（じょうへい・てんぎょう）の乱</strong>が勃発</div>
+          </div>
+          <div class="sub-list">
+            特徴① 東国 ＝ <span class="blank"><span class="blank-num">(7)</span><span class="blank-text">平将門</span></span> の乱（※桓武平氏、一族の内紛から関東で国家に反逆）<br>
+            特徴② 西国 ＝ <span class="blank"><span class="blank-num">(8)</span><span class="blank-text">藤原純友</span></span> の乱（※元伊予国司、任期が切れた後に瀬戸内海で海賊化）<br>
+            意義 ＝「武士の反乱を貴族が鎮圧できない」⇒ 朝廷は地方の武士の実力を頼るようになる
+          </div>
+
+          <div style="margin-top:8px; padding-left:4px; font-size:13.5px;">
+            ☆ 都では摂関政治に代わり、譲位した天皇（上皇）が政治を動かす <span class="blank"><span class="blank-num">(9)</span><span class="blank-text">院政</span></span> が実施！<br>
+            <span style="margin-left:20px;">＝ 最初の例：〈1086〉<strong>白河上皇</strong></span>
+          </div>
+
+          <div class="summary-bar">
+            まとめ ⇒ 平氏政権が院政に接近して中央政治へ進出！！！
+          </div>
+        `
+      },
+      {
+        page: 3,
+        printNo: "017",
+        date: "授業日 9/29",
+        textbook: "教科書 p.68〜69",
+        title: "平氏政権の性格を考えてみよう",
+        goal: "院政を乗り越えて成立した平氏政権のしくみを理解する。",
+        answers: [
+          { num: "(1)", text: "保元（ほうげん）" },
+          { num: "(2)", text: "平治（へいじ）" },
+          { num: "(3)", text: "後白河" },
+          { num: "(4)", text: "太政大臣" },
+          { num: "(5)", text: "平徳子" },
+          { num: "(6)", text: "安徳" }
+        ],
+        summary: "平清盛が保元の乱・平治の乱に勝利して武士初の太政大臣となり、娘の平徳子（建礼門院）を入内させて安徳天皇の外祖父となるなど、藤原氏と同じ貴族的手法で権力を握った過程を整理しています。",
+        notes: [
+          "上部手書き系譜メモ：正盛（白河上皇とコネ）→ 忠盛（日宋貿易で大儲け）→ 清盛（平氏政権のピーク）→ 重盛（1179年に病死）／ 宗盛 ／ 維盛（敗戦して出家→自殺）。",
+          "図版：平清盛坐像／鎌倉時代（六波羅蜜寺）。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>院政を乗り越えて成立した平氏政権のしくみを理解する。</span>
+          </div>
+
+          <div style="border:1px dashed #e2a5a0; background:var(--vermilion-soft); padding:7px 10px; border-radius:4px; margin-bottom:10px; font-size:12px; color:var(--vermilion);">
+            <strong>【上部手書きメモ：伊勢平氏系譜】</strong><br>
+            正盛（白河上皇とコネ） → 忠盛（日宋貿易で大儲け） → <strong>清盛</strong>（平氏政権のピーク） → 重盛（1179年に病死）／ 宗盛 ／ 維盛（敗戦して出家→自殺）
+          </div>
+
+          <div class="section-heading">《考察①》「平清盛」に関する年表を作ってみよう！</div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1118</span>
+            <div>伊勢平氏の棟梁：平忠盛の嫡子（ちゃくし ※後継ぎの子）として生まれる。<br>
+            <span style="font-size:12px; color:var(--text-secondary);">※実父：白河法皇、生母：祇園女御とする説もあり</span></div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1156</span>
+            <div><span class="blank"><span class="blank-num">(1)</span><span class="blank-text">保元</span></span>の乱（崇徳上皇 vs 後白河天皇）</div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1159</span>
+            <div><span class="blank"><span class="blank-num">(2)</span><span class="blank-text">平治</span></span>の乱（源義朝 vs 平清盛）</div>
+          </div>
+          <div class="sub-list">
+            特徴① 内容 ＝ 平安京内で起きた2度の皇族・貴族の内紛を平清盛が武力で解決。<br>
+            特徴② 結果 ＝ <span class="blank"><span class="blank-num">(3)</span><span class="blank-text">後白河</span></span>天皇の側について、急速に政治的地位を高める。
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1167</span>
+            <div>武士で最初の <span class="blank"><span class="blank-num">(4)</span><span class="blank-text">太政大臣</span></span> に就任。</div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1171</span>
+            <div>娘の <span class="blank"><span class="blank-num">(5)</span><span class="blank-text">平徳子</span></span>（別名：建礼門院）が高倉天皇に入内。</div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1180</span>
+            <div><span class="blank"><span class="blank-num">(6)</span><span class="blank-text">安徳</span></span>天皇の即位（3歳）</div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1181</span>
+            <div>源氏による平氏打倒の挙兵のさなか、熱病のため死没（64歳）</div>
+          </div>
+
+          <div class="figure-card">
+            <div class="figure-icon">彫刻</div>
+            <div class="figure-caption">
+              <strong>【プリント掲載写真】平清盛坐像／鎌倉時代（六波羅蜜寺）</strong><br>
+              出家して法衣をまとい、経巻を手にする清盛の姿を表した木像。
+            </div>
+          </div>
+
+          <div class="section-heading">《考察②》「平氏政権の性格」について考えてみよう！</div>
+          <div style="font-size:13px; padding-left:6px; line-height:1.8;">
+            ● 『平家物語』における平時忠の言葉 →「<strong>平氏にあらずんば人にあらず</strong>」（「平氏一門でない人は人ではない」）<br>
+            ● 平氏政権の経済的基盤：① 全国に500ヶ所の荘園　② <strong>日宋貿易</strong>　③ 高位高官の独占
+          </div>
+
+          <div class="summary-bar">
+            まとめ ⇒ 武家でありながらも貴族的な性格が強い
+          </div>
+        `
+      },
+      {
+        page: 4,
+        printNo: "018",
+        date: "授業日 /",
+        textbook: "教科書 p.68〜69",
+        title: "源頼朝はなぜ平氏を倒せたのか？",
+        goal: "平氏政権が滅亡へ向かう原因＆流れを理解する",
+        answers: [
+          { num: "(1)", text: "北条政子" },
+          { num: "(2)", text: "以仁王（もちひとおう）" },
+          { num: "(3)", text: "源義経" },
+          { num: "(4)", text: "一の谷" },
+          { num: "(5)", text: "屋島" },
+          { num: "(6)", text: "壇の浦" },
+          { num: "考察②", text: "この時点では東国の支配が不十分だから" }
+        ],
+        summary: "伊豆に配流された源頼朝が以仁王の令旨を受けて挙兵し、自身は鎌倉に留まって東国武士の支配を固めつつ、弟の源義経らを派遣して一の谷・屋島・壇の浦の戦いで平氏を滅ぼす流れを確認します。",
+        notes: [
+          "上部図版：「三種の神器（八咫鏡・草薙剣・八尺瓊勾玉）」。",
+          "源義経の注記：義朝の9男（九郎）、母：常盤御前（※プリント記載：静御前）。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>平氏政権が滅亡へ向かう原因＆流れを理解する</span>
+          </div>
+
+          <p style="font-size:12.5px; color:var(--text-secondary); margin-bottom:8px;">
+            平清盛は武士で最初の太政大臣に就任して、武家政権を成立させ、その一門は栄華を極めた。天皇家とも外戚関係を結び、多くの荘園を領有し、日宋貿易を通じての利益もあわせて経済的基盤も豊かであったこの政権が、なぜ政権を維持できなかったのかを考えてみよう！
+          </p>
+
+          <div class="figure-card">
+            <div class="figure-icon">図版</div>
+            <div class="figure-caption">
+              <strong>【プリント掲載図版】三種の神器（鏡・剣・勾玉）</strong><br>
+              皇位の象徴。1185年壇の浦の戦いで二位尼が安徳天皇と宝剣を抱いて入水した。
+            </div>
+          </div>
+
+          <div class="section-heading">《考察①》スライド資料の「源平合戦」を参照。頼朝が挙兵以後、どのようなルートをたどり、その間に何を行ったのかを確認しよう。</div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1160</span>
+            <div>前年の平治の乱で、父：義朝が敗死 ＝ 頼朝は伊豆国「蛭ヶ小島」に配流（14歳）<br>
+            <span style="font-size:11.5px; color:var(--text-secondary);">※死刑が当然だったが、清盛の継母・池禅尼は、早世した我が子：平家盛に頼朝が似ていることから清盛に助命を請うた</span></div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1177</span>
+            <div>北条時政の娘：<span class="blank"><span class="blank-num">(1)</span><span class="blank-text">北条政子</span></span> を妻とする（31歳）</div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1180</span>
+            <div><span class="blank"><span class="blank-num">(2)</span><span class="blank-text">以仁王</span></span>の令旨を受けて、鎌倉で平氏打倒の兵を挙げる（34歳）</div>
+          </div>
+          <div class="sub-list">
+            特徴① 経過 ＝ 〈1180〉10月／<strong>富士川の戦い</strong> ◎<br>
+            〈1183〉7月／平氏の都落ち　→　〈1183〉8月／木曽義仲の入京＆狼藉 → 後白河法皇は追討を命令<br>
+            〈1184〉1月／<strong>宇治川の戦い</strong> ◎<br>
+            特徴② 源頼朝は依然として鎌倉で指揮 ＝ 異母弟：<span class="blank"><span class="blank-num">(3)</span><span class="blank-text">源義経</span></span>の活躍（※義朝の9男・九郎、母：常盤御前〔プリント記載：静御前〕）
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1184.2</span>
+            <div><span class="blank"><span class="blank-num">(4)</span><span class="blank-text">一の谷</span></span>の戦い（摂津国）</div>
+          </div>
+          <div class="timeline-row">
+            <span class="year-badge">1185.2</span>
+            <div><span class="blank"><span class="blank-num">(5)</span><span class="blank-text">屋島</span></span>の戦い（讃岐国）</div>
+          </div>
+          <div class="timeline-row">
+            <span class="year-badge">1185.3</span>
+            <div><span class="blank"><span class="blank-num">(6)</span><span class="blank-text">壇の浦</span></span>の戦い（長門国）＝ 安徳天皇の入水 → <strong>平氏政権の滅亡！</strong></div>
+          </div>
+          <div class="timeline-row">
+            <span class="year-badge">1189</span>
+            <div>奥州藤原氏の征討（4代：藤原泰衡）</div>
+          </div>
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1192</span>
+            <div>源頼朝が<strong>征夷大将軍</strong>に就任 ＝ <strong>鎌倉幕府の成立！</strong></div>
+          </div>
+
+          <div class="section-heading">《考察②》頼朝は鎌倉に留まり、平氏追討のために上京しなかったのはなぜか？</div>
+          <div class="summary-bar">
+            解答：<span class="blank"><span class="blank-text">この時点では東国の支配が不十分だから</span></span>
+          </div>
+        `
+      },
+      {
+        page: 5,
+        printNo: "019 (1/3)",
+        date: "授業日 /",
+        textbook: "教科書 p.73〜75",
+        title: "鎌倉新仏教の誕生「浄土宗・浄土真宗・時宗 念仏系編」",
+        goal: "鎌倉新仏教成立の背景と、念仏系3宗派の開祖・教義・寺院を理解する。",
+        answers: [
+          { num: "(1)", text: "法然" },
+          { num: "(2)", text: "選択本願念仏集" },
+          { num: "(3)", text: "知恩院" },
+          { num: "(4)", text: "親鸞" },
+          { num: "(5)", text: "教行信証" },
+          { num: "(6)", text: "本願寺" },
+          { num: "(7)", text: "一遍" },
+          { num: "(8)", text: "清浄光寺" }
+        ],
+        summary: "末法思想や社会不安を背景に誕生した鎌倉新仏教のうち、「念仏系」の浄土宗（法然）・浄土真宗（親鸞）・時宗（一遍）の3宗派について、開祖・著作・中心寺院・キーワードを詳細にまとめています。",
+        notes: [
+          "上部図版：「勢至丸さま（法然幼少像）」「法然上人像」「親鸞聖人像（鏡御影）」「一遍上人像」。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">【新仏教成立の背景】</span>
+            <span>＊「貧」・「病」・「争」がそろうと必ず新宗教が生まれる！しかも複数！</span>
+          </div>
+          <div style="font-size:12.5px; background:var(--bg-surface); border:1px solid var(--border-light); padding:6px 10px; border-radius:4px; margin-bottom:10px;">
+            背景①：既成仏教の堕落（南都仏教・天台宗・真言宗）<br>
+            背景②：源平の争乱・天変地異による社会不安の増大と<strong>末法思想</strong>の流行<br>
+            背景③：武士・商工業者・農民の台頭
+          </div>
+
+          <div class="figure-card">
+            <div class="figure-icon">肖像</div>
+            <div class="figure-caption">
+              <strong>【プリント掲載図版】念仏系3祖師の肖像（左から：勢至丸さま・法然像・親鸞像・一遍像）</strong><br>
+              勢至丸さま（法然幼少像）：「私の銅像は京都にあるよ♪」
+            </div>
+          </div>
+
+          <div class="section-heading">① 浄土宗：☆ 開祖 <span class="blank"><span class="blank-num">(1)</span><span class="blank-text">法然</span></span>（ほうねん） ⇒『<span class="blank"><span class="blank-num">(2)</span><span class="blank-text">選択本願念仏集</span></span>』</div>
+          <div style="font-size:12.5px; padding-left:8px;">
+            ※1〈1133-1212〉諱「源空（げんくう）」享年80歳 ／ 幼名：勢至丸さま<br>
+            ※2 出身：美作国久米（現在の岡山県久米郡久米南町）<br>
+            ※3 父：押領使・漆間時国（うるまときくに） ／ 母：秦氏君<br>
+            特徴① 中心寺院 ＝ <span class="blank"><span class="blank-num">(3)</span><span class="blank-text">知恩院</span></span>（京都）<br>
+            特徴② キーワード ＝ <strong>専修念仏・南無阿弥陀仏</strong>
+          </div>
+
+          <div class="section-heading">② 浄土真宗（法然の弟子）：☆ 開祖 <span class="blank"><span class="blank-num">(4)</span><span class="blank-text">親鸞</span></span>（しんらん） ⇒『<span class="blank"><span class="blank-num">(5)</span><span class="blank-text">教行信証</span></span>』</div>
+          <div style="font-size:12.5px; padding-left:8px;">
+            ※1〈1173-1263〉「見真大師」享年91歳<br>
+            ※2 出身：山城国（現在の法界寺、日野誕生院付近、京都市伏見区日野）<br>
+            ※3 父：皇太后宮大進・日野有範（ありのり）の長男 ／ 母：源義家の孫娘「吉光女（きっこうにょ）」<br>
+            特徴① 中心寺院 ＝ <span class="blank"><span class="blank-num">(6)</span><span class="blank-text">本願寺</span></span>（京都）<br>
+            特徴② キーワード ＝ <strong>絶対他力・悪人正機説</strong>
+          </div>
+
+          <div class="section-heading">③ 時宗：☆ 開祖 <span class="blank"><span class="blank-num">(7)</span><span class="blank-text">一遍</span></span>（いっぺん） ⇒ 教義『<strong>一遍上人語録</strong>』</div>
+          <div style="font-size:12.5px; padding-left:8px;">
+            ※1〈1239-1289〉諱「智真（ちしん）」享年51歳<br>
+            ※2 出身：伊予国（現在の愛媛県） ／ ※3 父：豪族別府通広の第二子（本家は河野氏）／ 母：不明<br>
+            特徴① 中心寺院 ＝ <span class="blank"><span class="blank-num">(8)</span><span class="blank-text">清浄光寺</span></span>（神奈川県藤沢市）<br>
+            特徴② キーワード ＝ <strong>踊念仏・賦算・遊行上人</strong>
+          </div>
+        `
+      },
+      {
+        page: 6,
+        printNo: "019 (2/3)",
+        date: "授業日 /",
+        textbook: "教科書 p.73〜75",
+        title: "鎌倉新仏教の誕生「臨済宗・曹洞宗 禅宗系編」",
+        goal: "坐禅によって悟りを開く禅宗（臨済宗・曹洞宗）の開祖・著作・寺院を理解する。",
+        answers: [
+          { num: "(9)", text: "栄西" },
+          { num: "(10)", text: "興禅護国論" },
+          { num: "(11)", text: "喫茶養生記" },
+          { num: "(12)", text: "建仁寺" },
+          { num: "(13)", text: "道元" },
+          { num: "(14)", text: "正法眼蔵" },
+          { num: "(15)", text: "永平寺" }
+        ],
+        summary: "武士に広く受け入れられた禅宗の2派、臨済宗（栄西）と曹洞宗（道元）の対比プリントです。公案による問答を重視する臨済宗と、ひたすら坐禅に打ち込む「只管打坐」の曹洞宗の違いがポイントです。",
+        notes: [
+          "上部図版：「栄西禅師像」「道元禅師像」。",
+          "栄西は宋から茶の種を持ち帰り、お茶の効能を説いた『喫茶養生記』を著しました。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《禅宗の特徴》</span>
+            <span>自ら坐禅を組むことで悟りを開く「自力本願」の教えは、武士の気風に合い広く信仰された。</span>
+          </div>
+
+          <div class="section-heading">④ 臨済宗：☆ 開祖 <span class="blank"><span class="blank-num">(9)</span><span class="blank-text">栄西</span></span>（えいさい） ⇒『<span class="blank"><span class="blank-num">(10)</span><span class="blank-text">興禅護国論</span></span>』</div>
+          <div style="font-size:13px; padding-left:8px; line-height:1.8;">
+            ※1〈1141-1215〉「千光国師、葉上房（ようじょうぼう）」享年75歳<br>
+            ※2 出身：吉備津宮（現在の岡山県岡山市、吉備津神社）<br>
+            ※3 父：吉備津宮の権禰宜・賀陽貞遠の子 ／ 母：不詳<br>
+            特徴① 中心寺院 ＝ <span class="blank"><span class="blank-num">(12)</span><span class="blank-text">建仁寺</span></span>（京都）<br>
+            特徴② キーワード ＝ <strong>公案・『<span class="blank"><span class="blank-num">(11)</span><span class="blank-text">喫茶養生記</span></span>』</strong>（宋から茶の種を持ち帰り喫茶の習慣を広める）
+          </div>
+
+          <div class="figure-card">
+            <div class="figure-icon">肖像</div>
+            <div class="figure-caption">
+              <strong>【プリント掲載肖像画】栄西像・道元像</strong><br>
+              どちらも宋へ渡って禅を学び、日本に伝えた高僧。
+            </div>
+          </div>
+
+          <div class="section-heading">⑤ 曹洞宗：☆ 開祖 <span class="blank"><span class="blank-num">(13)</span><span class="blank-text">道元</span></span> ⇒『<span class="blank"><span class="blank-num">(14)</span><span class="blank-text">正法眼蔵</span></span>』</div>
+          <div style="font-size:13px; padding-left:8px; line-height:1.8;">
+            ※1〈1200-1253〉「仏性伝東国師、承陽大師」享年54歳<br>
+            ※2 出身：山城国京都 ／ ※3 父：諸説あり ／ 母：諸説あり<br>
+            特徴① 中心寺院 ＝ <span class="blank"><span class="blank-num">(15)</span><span class="blank-text">永平寺</span></span>（福井県）<br>
+            特徴② キーワード ＝ <strong>只管打坐（しかんたざ）</strong>（ひたすら座禅に打ち込むこと）
+          </div>
+        `
+      },
+      {
+        page: 7,
+        printNo: "019 (3/3)",
+        date: "授業日 /",
+        textbook: "教科書 p.73〜75",
+        title: "鎌倉新仏教の誕生「日蓮宗 その他編・総まとめ」",
+        goal: "日蓮宗の教えと、鎌倉新仏教全6宗派の総まとめ表を完璧に整理する。",
+        answers: [
+          { num: "(16)", text: "立正安国論" },
+          { num: "(17)", text: "久遠寺" },
+          { num: "開祖", text: "日蓮" },
+          { num: "題目", text: "南無妙法蓮華経" }
+        ],
+        summary: "法華経を重視し他宗を激しく批判した日蓮宗と、鎌倉新仏教6宗派の「系統・宗派・開祖・教義・著作・中心寺院」を一覧化した期末テスト最頻出の総まとめ表です。",
+        notes: [
+          "上部図版：「日蓮聖人像」。",
+          "プリント上の中心寺院欄には「久遠寺（静岡県）」と書かれていますが、身延山久遠寺の実際の所在地は「山梨県」身延町です。"
+        ],
+        html: `
+          <div class="figure-card">
+            <div class="figure-icon">肖像</div>
+            <div class="figure-caption">
+              <strong>【プリント掲載肖像画】日蓮聖人像</strong><br>
+              法華経のみが正しい教えと説き、題目「南無妙法蓮華経」を唱えることで救われると主張した。
+            </div>
+          </div>
+
+          <div class="section-heading">⑥ 日蓮宗（法華宗）：☆ 開祖 <strong>日蓮</strong> ⇒『<span class="blank"><span class="blank-num">(16)</span><span class="blank-text">立正安国論</span></span>』</div>
+          <div style="font-size:12.5px; padding-left:8px; line-height:1.7;">
+            ※1〈1222-1282〉「日蓮大菩薩」「立正大師」享年61歳<br>
+            ※2 出身：安房国長狭郡東条郷片海の小湊（現在の千葉県鴨川市）<br>
+            ※3 父：三国大夫重忠 ／ 母：梅菊 → 旃陀羅の子 ⇒ 漁師の出身とされる。<br>
+            ※4 猿島の名称の由来：房総から鎌倉へ渡る途中に嵐に遭い、白猿が船首に現れ安全な当島へ誘導したという伝承あり。<br>
+            特徴① 中心寺院 ＝ <span class="blank"><span class="blank-num">(17)</span><span class="blank-text">久遠寺</span></span>（静岡県 ※実際は山梨県身延町）<br>
+            特徴② キーワード ＝ <strong>題目：「南無妙法蓮華経」・他宗排撃</strong>
+          </div>
+
+          <div class="section-heading">＊ ＜鎌倉新仏教 総まとめ表＞</div>
+          <table class="print-table">
+            <thead>
+              <tr>
+                <th>系統</th>
+                <th>宗派</th>
+                <th>開祖</th>
+                <th>教義・布教</th>
+                <th>著作など</th>
+                <th>中心寺院</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td rowspan="3" style="text-align:center; font-weight:700; background:var(--bg-surface);">念仏系</td>
+                <td><strong>浄土宗</strong></td>
+                <td>法然</td>
+                <td>専修念仏（せんじゅねんぶつ）</td>
+                <td>『選択本願念仏集』</td>
+                <td>知恩院（京都）</td>
+              </tr>
+              <tr>
+                <td><strong>浄土真宗</strong></td>
+                <td>親鸞</td>
+                <td>絶対他力・悪人正機説</td>
+                <td>『教行信証』</td>
+                <td>本願寺（京都）</td>
+              </tr>
+              <tr>
+                <td><strong>時宗</strong></td>
+                <td>一遍</td>
+                <td>遊行・踊念仏・賦算</td>
+                <td>『一遍上人語録』</td>
+                <td>清浄光寺（神奈川）</td>
+              </tr>
+              <tr>
+                <td rowspan="2" style="text-align:center; font-weight:700; background:var(--bg-surface);">禅宗</td>
+                <td><strong>臨済宗</strong></td>
+                <td>栄西</td>
+                <td>坐禅・公案の解決</td>
+                <td>『興禅護国論』</td>
+                <td>建仁寺（京都）</td>
+              </tr>
+              <tr>
+                <td><strong>曹洞宗</strong></td>
+                <td>道元</td>
+                <td>只管打坐（しかんたざ）</td>
+                <td>『正法眼蔵』</td>
+                <td>永平寺（福井）</td>
+              </tr>
+              <tr>
+                <td style="text-align:center; font-weight:700; background:var(--bg-surface);">法華宗</td>
+                <td><strong>日蓮宗</strong></td>
+                <td>日蓮</td>
+                <td>題目唱和・他宗排撃</td>
+                <td>『立正安国論』</td>
+                <td>久遠寺（静岡/※山梨）</td>
+              </tr>
+            </tbody>
+          </table>
+        `
+      },
+      {
+        page: 8,
+        printNo: "020",
+        date: "授業日 /",
+        textbook: "教科書 p.78〜81",
+        title: "モンゴル軍は なぜ日本侵攻に失敗したのか？",
+        goal: "元寇が日本の歴史に与えた意義を理解する。",
+        answers: [
+          { num: "(1)", text: "チンギス＝ハン" },
+          { num: "(2)", text: "フビライ＝ハン" },
+          { num: "(3)", text: "北条時宗" },
+          { num: "(4)", text: "文永（ぶんえい）" },
+          { num: "(5)", text: "集団戦法" },
+          { num: "(6)", text: "一騎打ち戦法" },
+          { num: "(7)", text: "てつはう" },
+          { num: "(8)", text: "石塁（防塁）" },
+          { num: "(9)", text: "弘安（こうあん）" },
+          { num: "(10)", text: "高麗" }
+        ],
+        summary: "1274年の文永の役と1281年の弘安の役（元寇）の経緯、元軍の集団戦法・てつはうに対抗するための石塁建設、そして元軍が敗退した3つの要因を整理しています。",
+        notes: [
+          "『蒙古襲来絵巻』で肥後国の御家人・竹崎季長が活躍しました。",
+          "考察③の敗退原因：①暴風雨、②石塁による上陸阻止、③高麗の抵抗・水軍が弱体。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>元寇が日本の歴史に与えた意義を理解する。</span>
+          </div>
+
+          <div class="section-heading">《考察①》頼朝は日本をどのようにかえたのか？</div>
+          <div style="font-size:13px; padding-left:6px;">
+            <strong>封建制度</strong> ＝ 将軍と御家人が<strong>御恩と奉公</strong>の関係で結ばれる<br>
+            ※〈1192〉鎌倉幕府の成立 →〈1221〉<strong>承久の乱</strong>で朝廷側に大勝利
+          </div>
+
+          <div class="section-heading">《考察②》モンゴル軍は日本に対してどのようなイメージ（情報）を持っていたのか？</div>
+          <div style="font-size:12.5px; margin-bottom:6px; padding-left:6px;">
+            マルコ＝ポーロの『<strong>東方見聞録</strong>』では、日本列島には「黄金」の国、「<strong>ジパング</strong>」が存在すると紹介。
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1206</span>
+            <div>モンゴル部族の <span class="blank"><span class="blank-num">(1)</span><span class="blank-text">チンギス＝ハン</span></span>（成吉思汗）が即位 ＝ モンゴル帝国の成立</div>
+          </div>
+          <div class="timeline-row">
+            <span class="year-badge">1258</span>
+            <div>モンゴル帝国が高麗を征服</div>
+          </div>
+          <div class="timeline-row">
+            <span class="year-badge">1260</span>
+            <div><span class="blank"><span class="blank-num">(2)</span><span class="blank-text">フビライ＝ハン</span></span>（忽必烈）が即位</div>
+          </div>
+          <div class="sub-list">
+            特徴① 日本に対して属国となることを要求（1268）＝ 当時の8代執権：<span class="blank"><span class="blank-num">(3)</span><span class="blank-text">北条時宗</span></span> の返答 → <strong>拒否</strong><br>
+            特徴② モンゴル帝国を「<strong>元</strong>」と改名（1271）
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1274</span>
+            <div><span class="blank"><span class="blank-num">(4)</span><span class="blank-text">文永</span></span>の役</div>
+          </div>
+          <div class="sub-list">
+            特徴① 元・高麗連合軍（<span class="blank"><span class="blank-num">(5)</span><span class="blank-text">集団戦法</span></span>） vs 日本軍（<span class="blank"><span class="blank-num">(6)</span><span class="blank-text">一騎打ち戦法</span></span>）<br>
+            特徴② 元軍の新兵器 ＝ <span class="blank"><span class="blank-num">(7)</span><span class="blank-text">てつはう</span></span> →『<strong>蒙古襲来絵巻</strong>』で肥後国の御家人：<strong>竹崎季長</strong>が活躍！<br>
+            特徴③ 結果 ＝ 暴風雨のため元軍敗退。<br>
+            特徴④ 幕府の対応 ＝ 博多湾沿岸に <span class="blank"><span class="blank-num">(8)</span><span class="blank-text">石塁</span></span>（防塁・石築地）を建設。
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1281</span>
+            <div><span class="blank"><span class="blank-num">(9)</span><span class="blank-text">弘安</span></span>の役</div>
+          </div>
+          <div class="sub-list">
+            特徴① 元・高麗連合軍の再来襲<br>
+            特徴② 結果 ＝ 再度の暴風雨により元軍敗退 → 3度目の元寇は計画倒れ、、、
+          </div>
+
+          <div class="section-heading">《考察③》元寇において日本軍が勝利した原因は何か？</div>
+          <div class="summary-bar">
+            ① <strong>暴風雨</strong>　／　② <strong>石塁による上陸阻止</strong>　／　③ <span class="blank"><span class="blank-num">(10)</span><span class="blank-text">高麗</span></span><strong>の抵抗・水軍が弱体</strong>
+          </div>
+        `
+      },
+      {
+        page: 9,
+        printNo: "021",
+        date: "授業日 10/30",
+        textbook: "教科書 p.84〜85",
+        title: "鎌倉幕府はなぜ滅亡したのか？",
+        goal: "鎌倉幕府が滅亡へ向かってしまった原因＆流れを理解する。",
+        answers: [
+          { num: "(1)", text: "永仁の徳政令" },
+          { num: "(2)", text: "後醍醐" },
+          { num: "悪党①", text: "楠木正成" },
+          { num: "御家人②", text: "足利尊氏" },
+          { num: "御家人③", text: "新田義貞" }
+        ],
+        summary: "元寇後の恩賞不足による御家人の困窮と永仁の徳政令の失敗、悪党の台頭、そして後醍醐天皇の挙兵に楠木正成・足利尊氏・新田義貞が呼応して鎌倉幕府が滅亡し、建武の新政が破綻する流れをまとめています。",
+        notes: [
+          "上部図版：『聖徳太子絵伝』に描かれた悪党の姿。",
+          "従来の武士との違い：①服が身軽、②顔つきが怖い（荒っぽい）、③寺に火付け。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>鎌倉幕府が滅亡へ向かってしまった原因＆流れを理解する。</span>
+          </div>
+
+          <div class="figure-card">
+            <div class="figure-icon">絵巻</div>
+            <div class="figure-caption">
+              <strong>【プリント掲載図版】『聖徳太子絵伝』に描かれた「悪党」の姿</strong><br>
+              馬に乗り武装して乱暴狼藉を働く新興武士の様子が描かれている。
+            </div>
+          </div>
+
+          <div class="section-heading">《考察①》教科書p.84の「聖徳太子絵伝」という絵巻物の一場面を参照。描かれた悪党の乱暴狼藉ぶりを見て、従来の武士とどんなところが違いますか？</div>
+          <div style="font-size:13px; padding-left:6px;">
+            <strong>悪党</strong> ⇒ 近畿地方を中心とした幕府に従わない新興武士<br>
+            <span class="handwritten-note">※従来の武士との違い（手書きメモ）：① 服が身軽　② 顔つきが怖い（荒っぽい）　③ 寺に火付け</span>
+          </div>
+
+          <div class="section-heading">《考察②》「鎌倉幕府滅亡」に関する年表を作ってみよう！</div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1297</span>
+            <div><span class="blank"><span class="blank-num">(1)</span><span class="blank-text">永仁の徳政令</span></span>の発布</div>
+          </div>
+          <div class="sub-list">
+            特徴① 内容 ＝ 御家人の20年以内の借金帳消し<br>
+            特徴② 目的 ＝ 元寇で疲弊した御家人の救済のため<br>
+            特徴③ 結果 ＝ 御家人はかえって借金のみちを閉ざされてしまった、、、
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1333</span>
+            <div><span class="blank"><span class="blank-num">(2)</span><span class="blank-text">後醍醐</span></span>天皇の挙兵 ＝ <strong>鎌倉幕府の滅亡</strong></div>
+          </div>
+          <div class="sub-list">
+            特徴① 協力者：<br>
+            ・畿内の悪党：<strong>楠木正成</strong>《40歳》<br>
+            ・東国御家人：<strong>足利尊氏</strong>《29歳》（京都の六波羅探題を攻める）<br>
+            ・東国御家人：<strong>新田義貞</strong>《34歳》（幕府の本拠地鎌倉を攻める）<br>
+            特徴② 理想の政治 ＝ <strong>天皇親政</strong>の実現 ※「朕の新儀は未来の先例たるべし」
+          </div>
+
+          <div class="summary-bar">
+            <strong>【建武の新政】〈1334〜1336〉</strong>……… 後醍醐天皇を中心とした政治<br>
+            破たんの理由 ⇒「<strong>武家の慣習を無視</strong>」⇒ 足利尊氏の裏切り ⇒ <strong>南北朝の動乱</strong>
+          </div>
+        `
+      },
+      {
+        page: 10,
+        printNo: "022",
+        date: "授業日 /",
+        textbook: "教科書 p.86〜87",
+        title: "倭寇は 東アジア世界にどのような影響を与えたか？",
+        goal: "新たに生まれた東アジアの国々が、どのような関係にあったのかを理解する。",
+        answers: [
+          { num: "(1)", text: "松浦（まつら）" },
+          { num: "(2)", text: "豊臣秀吉" }
+        ],
+        summary: "13〜16世紀に東アジア海域で活動した倭寇（前期倭寇＝日本人中心、後期倭寇＝中国人中心）の活動内容と、1375〜83年に高麗への襲撃がピークを迎えた東アジア3カ国の政治背景を全10回の襲撃データから分析します。",
+        notes: [
+          "図版：明の『武備志（真称日本伝）』に描かれた倭人像、および高麗・朝鮮への倭寇襲撃分布図。",
+          "1350〜1400年の年表メモ：朝鮮の建国（1392）・明の建国（1368）・勘合貿易開始・南北朝合一（1392）。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>新たに生まれた東アジアの国々が、どのような関係にあったのかを理解する。</span>
+          </div>
+
+          <div class="section-heading">《考察①》「倭寇（わこう）」についてまとめてみよう！</div>
+          <div style="font-size:13px; padding-left:6px; line-height:1.75;">
+            <strong>倭寇</strong> ⇒ 13〜16世紀に東アジア（※プリント表記：東南アジア）海域で活躍した武装集団（☆朝鮮・中国側からの呼称、「寇めとる倭人」の意味）<br>
+            特徴① 本拠地 ＝ 肥前国 <span class="blank"><span class="blank-num">(1)</span><span class="blank-text">松浦</span></span>地方・対馬・壱岐 ＝＞ <strong>三島倭寇</strong><br>
+            特徴② 活動 ＝ 奴隷とするため人間を捕虜化、米・大豆などの食料を強奪、のち密貿易商人化。<br>
+            特徴③ 構成 ＝ <strong>前期倭寇</strong>（日本人が中心）／ <strong>後期倭寇</strong>（中国人が中心 ※朝鮮人・ポルトガル人も！）<br>
+            衰退要因 ＝ <span class="blank"><span class="blank-num">(2)</span><span class="blank-text">豊臣秀吉</span></span> の<strong>海賊取締令</strong>〈1588〉 ／ 明軍の充実＆海防の成功
+          </div>
+
+          <div class="figure-card">
+            <div class="figure-icon">図版</div>
+            <div class="figure-caption">
+              <strong>【プリント掲載図版】明の『武備志（真称日本伝）』に描かれた倭人像 ＆ 倭寇の襲撃場所と回数地図</strong><br>
+              高麗の首都・開城周辺や朝鮮半島沿岸（元山・済州島など）への襲撃回数（1回／2〜4回／5回以上）と、本拠地の対馬・壱岐・宇久島・五島列島・松浦地方を示した地図。
+            </div>
+          </div>
+
+          <div class="section-heading">《考察②》下記の資料(1)〜(3)が示す通り、1375〜83年のあいだ、倭寇の朝鮮への侵攻はピークを迎え、その規模も500隻の船団で数万の人数で襲来し、当時の高麗王朝の首都：開城付近がとくに集中的に襲撃を受けている。なぜかを考えよう！</div>
+          <table class="print-table">
+            <thead>
+              <tr>
+                <th>年月</th>
+                <th>襲撃船団規模（100隻以上）</th>
+                <th>推定人数（1隻20〜80人換算）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>1351年</td><td>130隻</td><td>2,600〜10,400人</td></tr>
+              <tr><td>1358年</td><td>400隻</td><td>8,000〜32,000人</td></tr>
+              <tr><td>1363年4月</td><td>213隻</td><td>4,260〜17,040人</td></tr>
+              <tr><td>1364年3月</td><td>200隻</td><td>4,000〜16,000人</td></tr>
+              <tr><td>1374年4月</td><td>350隻</td><td>7,000〜28,000人</td></tr>
+              <tr><td>1377年6月</td><td>200隻</td><td>4,000〜16,000人</td></tr>
+              <tr><td>1377年11月</td><td>130隻</td><td>2,600〜10,400人</td></tr>
+              <tr><td>1378年5月</td><td>100隻</td><td>2,000〜8,000人</td></tr>
+              <tr><td><strong>1378年5月</strong></td><td><strong>500隻（最大規模）</strong></td><td><strong>10,000〜40,000人</strong></td></tr>
+              <tr><td>1383年5月</td><td>120隻</td><td>2,400〜9,600人</td></tr>
+            </tbody>
+          </table>
+
+          <div class="summary-bar" style="font-size:12.5px;">
+            <strong>【東アジア3カ国の同時期の混乱（1350〜1400年：明の建国・南北朝合一・朝鮮の建国・勘合貿易開始）】</strong><br>
+            ・日本の状況 … <strong>南北朝の動乱期（1338〜1392）</strong><br>
+            ・中国の状況 … <strong>元が滅亡したばかり（1368 明の建国）</strong><br>
+            ・朝鮮の状況 … <strong>10世紀以来の高麗の支配が崩壊寸前〈1392 李氏朝鮮の建国〉</strong><br>
+            ⇒ 三島倭寇の日本人ばかりでなく、広く東シナ海の海民を中心とした反国家的な集団であった。
+          </div>
+        `
+      },
+      {
+        page: 11,
+        printNo: "023",
+        date: "授業日 /",
+        textbook: "教科書 p.94〜95",
+        title: "一揆はなぜ頻発したのか？",
+        goal: "自力救済の社会の中で、民衆がどのような行動を起こしたのかを理解する。",
+        answers: [
+          { num: "(1)", text: "惣村（そうそん）" },
+          { num: "(2)", text: "主従関係" },
+          { num: "(3)", text: "寄合（よりあい）" },
+          { num: "(4)", text: "惣掟（そうおきて）" },
+          { num: "(5)", text: "一揆（いっき）" },
+          { num: "(6)", text: "正長（しょうちょう）" },
+          { num: "(7)", text: "土一揆（つちいっき）" },
+          { num: "(8)", text: "土倉・酒屋" },
+          { num: "(9)", text: "山城" },
+          { num: "(10)", text: "畠山" },
+          { num: "(11)", text: "加賀" },
+          { num: "(12)", text: "富樫政親" }
+        ],
+        summary: "惣村の形成（寄合・惣掟・地下請）による民衆のヨコの結びつきと、室町時代に頻発した三大一揆（1428年正長の土一揆、1485年山城の国一揆、1488年加賀の一向一揆）の特徴・結果を比較整理しています。",
+        notes: [
+          "プリント下部の手書きまとめ：「畿内や周辺の一部では、一向一揆などが地域を自治！」"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>自力救済の社会の中で、民衆がどのような行動を起こしたのかを理解する。</span>
+          </div>
+
+          <div class="section-heading">《考察①》「戦国時代に生きた人々は、いかにして自分の身を守ったのか？」を考えよう！</div>
+          <div style="font-size:13px; padding-left:6px; line-height:1.75;">
+            <strong>A. 中世の村社会の進化</strong> ⇒ 自治的・自立的な村である <span class="blank"><span class="blank-num">(1)</span><span class="blank-text">惣村</span></span> の形成<br>
+            <strong>B. 農民たちの動き</strong> ⇒ タテのつながり（<span class="blank"><span class="blank-num">(2)</span><span class="blank-text">主従関係</span></span>）とは別に、共通の利害を持つ者同士の<strong>ヨコの結び付き</strong>を強めた。<br>
+            ・特徴① <span class="blank"><span class="blank-num">(3)</span><span class="blank-text">寄合</span></span> ＝ 惣村のもめごとを解決する、自治的協議機関。<br>
+            ・特徴② <span class="blank"><span class="blank-num">(4)</span><span class="blank-text">惣掟</span></span> ＝ 惣村の独自のおきて。違反者には警察権を行使する（※最古の例：近江国今堀惣村掟〈1403〉／※2 村八分）。<br>
+            ・特徴③ 役割 ＝ 用水路の維持・管理、年貢の徴収（地下請）を共同で行う。<br>
+            ☆ 支配者への不満 → 共通の利害が一致した場合 ⇒ <span class="blank"><span class="blank-num">(5)</span><span class="blank-text">一揆</span></span> をむすぶ！
+          </div>
+
+          <div class="section-heading">《考察②》この時期の有名な「一揆」をまとめてみよう！</div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1428</span>
+            <div><span class="blank"><span class="blank-num">(6)</span><span class="blank-text">正長</span></span>の一揆（<span class="blank"><span class="blank-num">(7)</span><span class="blank-text">土一揆</span></span>）</div>
+          </div>
+          <div class="sub-list">
+            ① 内容 ＝ 当時の高利貸：<span class="blank"><span class="blank-num">(8)</span><span class="blank-text">土倉・酒屋</span></span> を襲撃。<br>
+            ② 結果 ＝ 近江国 → 畿内一帯へ拡大したが、失敗。 ／ ③ 意義 ＝ <strong>日本で最初の徳政一揆</strong>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1485</span>
+            <div><span class="blank"><span class="blank-num">(9)</span><span class="blank-text">山城</span></span>の一揆（<strong>国一揆</strong>）</div>
+          </div>
+          <div class="sub-list">
+            ① 内容 ＝ 地元の武士や農民が協力し、守護大名：<span class="blank"><span class="blank-num">(10)</span><span class="blank-text">畠山</span></span>氏を追放。<br>
+            ② 結果 ＝ 以後<strong>8年間</strong>にわたる自治に成功。 ／ ③ 意義 ＝ 室町幕府の膝元で、<strong>下剋上</strong>により守護支配が排除された！
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1488</span>
+            <div><span class="blank"><span class="blank-num">(11)</span><span class="blank-text">加賀</span></span>の一向一揆（<strong>一向一揆</strong>）</div>
+          </div>
+          <div class="sub-list">
+            ① 内容 ＝ 浄土真宗の信徒が、守護大名：<span class="blank"><span class="blank-num">(12)</span><span class="blank-text">富樫政親</span></span>氏を追放。<br>
+            ② 結果 ＝ 以後<strong>100年間</strong>にわたる自治に成功。
+          </div>
+
+          <div class="summary-bar">
+            まとめ ⇒ 畿内や周辺の一部では、一向一揆などが地域を自治！
+          </div>
+        `
+      },
+      {
+        page: 12,
+        printNo: "024",
+        date: "授業日 11/17",
+        textbook: "教科書 p.96",
+        title: "戦国の動乱はいかにして始まったか？",
+        goal: "応仁の乱をきっかけに全国各地でどのような勢力が生まれたのかを理解する。",
+        answers: [
+          { num: "(1)", text: "応仁の乱" },
+          { num: "(2)", text: "守護大名" },
+          { num: "(3)", text: "足軽" },
+          { num: "将軍候補", text: "義尚 vs 義視" },
+          { num: "東軍/西軍", text: "細川勝元 vs 山名持豊" },
+          { num: "水墨画", text: "雪舟" }
+        ],
+        summary: "将軍家の跡継ぎ問題（義尚 vs 義視）と細川勝元・山名持豊の権力争い（東軍24国16.2万兵 vs 西軍20国11.6万兵）から1467年に勃発した「応仁の乱」の経過と、戦後の下剋上の一般化・戦国時代突入・京文化の地方伝播をまとめています。",
+        notes: [
+          "上部図版：絵巻に描かれた「足軽の活躍」（長槍・弓を持って屋敷へ突入する歩兵集団）。",
+          "上部手書きメモ：「座・株仲間 → 戦国大名」。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>応仁の乱をきっかけに全国各地でどのような勢力が生まれたのかを理解する。</span>
+          </div>
+
+          <div style="border:1px dashed #e2a5a0; background:var(--vermilion-soft); padding:5px 10px; border-radius:4px; margin-bottom:8px; font-size:12px; color:var(--vermilion);">
+            <strong>【上部手書きメモ】</strong> 座・株仲間　→　戦国大名
+          </div>
+
+          <div class="figure-card">
+            <div class="figure-icon">絵巻</div>
+            <div class="figure-caption">
+              <strong>【プリント掲載図版】『真如堂縁起絵巻』に描かれた足軽の戦闘</strong><br>
+              応仁の乱で新たに登場した歩兵集団（足軽）が長槍や弓を手に戦う様子。
+            </div>
+          </div>
+
+          <div style="font-size:12.5px; background:var(--bg-surface); border:1px solid var(--border-light); padding:6px 10px; border-radius:4px; margin-bottom:8px;">
+            <strong>《背景》</strong><br>
+            ・4代将軍：<strong>義持</strong> → 合議制の採用、死後すぐに「代替わりの徳政」を要求する一揆がおこる。⇒ 混乱<br>
+            ・6代将軍：<strong>義教</strong> → 将軍権力の強化を目指して専制化したため、家臣に暗殺される（嘉吉の乱）。⇒ 幕府権威の失墜
+          </div>
+
+          <div class="section-heading">《考察①》「応仁の乱」に関する年表を完成しよう！</div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; font-size:12.5px;">
+            <div style="border:1px solid var(--border-medium); padding:6px 8px; border-radius:4px;">
+              <strong>契機① ⇒ 9代将軍に誰が就任するのか？</strong><br>
+              8代義政の息子：<strong>義尚</strong> vs 8代義政の実弟：<strong>義視</strong>
+            </div>
+            <div style="border:1px solid var(--border-medium); padding:6px 8px; border-radius:4px;">
+              <strong>契機② ⇒ 幕府内の最高実力者は誰か？</strong><br>
+              東軍大将：<strong>細川勝元</strong>（24国 16.2万兵） vs 西軍大将：<strong>山名持豊</strong>（20国 11.6万兵）
+            </div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1467</span>
+            <div>西軍と東軍が京都で緒戦 ＝ <span class="blank"><span class="blank-num">(1)</span><span class="blank-text">応仁の乱</span></span> の開始</div>
+          </div>
+          <div class="sub-list">
+            特徴① 両軍は諸国の <span class="blank"><span class="blank-num">(2)</span><span class="blank-text">守護大名</span></span> の軍勢を大量に上京＆動員し、京都で市街戦。<br>
+            特徴② 戦闘において傭兵である <span class="blank"><span class="blank-num">(3)</span><span class="blank-text">足軽</span></span> が登場。<br>
+            特徴③ 経過 ＝ <strong>11年間</strong>合戦が続き、京都の大半は焼け野原となる、、、<br>
+            <span style="font-size:12px;">※1〈1473〉両軍の総大将が相次いで死去すると、和平の兆しが見えたが、、、<br>
+            ※2「汝ヤシル 都ハ野辺ノ 夕雲雀 アガルヲ見テモ 落ル涙ハ」（出典『応仁記』）<br>
+            ※3〈1454〉<strong>享徳の乱</strong> ＝ じつは東国では先行して戦国の動乱に突入していた！（6代将軍・足利義教の支援を受けた関東管領・上杉憲実が、対立していた鎌倉公方・足利持氏を討伐した戦い）</span>
+          </div>
+
+          <div class="summary-bar" style="font-size:13px;">
+            <strong>影響（守護大名の領国へ下向 → 争乱の全国化！）</strong><br>
+            ① 下の者が上をしのぐ「<strong>下剋上</strong>」の風潮が一般化。<br>
+            ② 公家勢力・将軍権威は失墜し、いわゆる「<strong>戦国時代</strong>」へ突入！<br>
+            ③ <strong>京文化の地方伝播</strong>。【代表例】水墨画の「<strong>雪舟</strong>」は大内氏の山口へ。
+          </div>
+        `
+      },
+      {
+        page: 13,
+        printNo: "025",
+        date: "授業日 /",
+        textbook: "教科書 p.96〜97",
+        title: "戦国大名は どのように領国をおさめたか？",
+        goal: "戦国大名の成立ルートと、領国支配の仕組み（家臣団・農民・経済）を理解する。",
+        answers: [
+          { num: "(1)", text: "守護大名" },
+          { num: "(2)", text: "守護代" },
+          { num: "(3)", text: "国人" },
+          { num: "(4)", text: "一向一揆" },
+          { num: "(5)", text: "寄親・寄子" },
+          { num: "(6)", text: "分国法" },
+          { num: "考察②", text: "家臣の管理（下剋上を妨げる）・軍事編成が容易にできる" },
+          { num: "考察③", text: "差出検地＝自己申告制 ／ 太閤検地＝検地奉行が実測" }
+        ],
+        summary: "戦国大名へ成長した3つの出身ルート（守護大名・守護代・国人）と、寄親・寄子制、分国法、楽市・楽座などの領国経営策、さらに城下町集住の目的や差出検地と太閤検地の違いを比較考察します。",
+        notes: [
+          "その他戦国大名の例：後北条氏、斎藤氏、上杉氏、北畠氏などあり。"
+        ],
+        html: `
+          <div style="font-size:12.5px; background:var(--bg-surface); border:1px solid var(--border-light); padding:5px 10px; border-radius:4px; margin-bottom:8px;">
+            <strong>《背景》</strong> 応仁の乱（1467-1477）以後 → 戦国時代に突入♪ →〈1568〉織田信長の上洛 →〈1590〉豊臣秀吉の天下統一
+          </div>
+
+          <div class="section-heading">《考察①》「戦国大名」になるルートを考えてみよう！（①②③や地侍を家臣団に編成）</div>
+          <table class="print-table">
+            <tr>
+              <th style="width:24%;">出身ルート</th>
+              <th>説明・代表的な戦国大名</th>
+            </tr>
+            <tr>
+              <td>① <span class="blank"><span class="blank-num">(1)</span><span class="blank-text">守護大名</span></span></td>
+              <td>領国を軍事・警察・経済的に支配した室町時代の守護【例】武田・今川・大友・島津</td>
+            </tr>
+            <tr>
+              <td>② <span class="blank"><span class="blank-num">(2)</span><span class="blank-text">守護代</span></span></td>
+              <td>領国を管理するため留められた守護の代官【例】織田・朝倉・長尾・松永</td>
+            </tr>
+            <tr>
+              <td>③ <span class="blank"><span class="blank-num">(3)</span><span class="blank-text">国人</span></span></td>
+              <td>鎌倉時代の荘官・地頭などが土着した有力武士【例】毛利・龍造寺・筒井</td>
+            </tr>
+          </table>
+          <div style="font-size:12px; color:var(--text-secondary); margin-bottom:8px; padding-left:4px;">
+            ※その他：<strong>後北条氏、斎藤氏、上杉氏、北畠氏</strong>などあり
+          </div>
+
+          <div style="font-size:12.5px; padding-left:6px; line-height:1.7;">
+            ・特徴① 室町幕府は存在するが、全国政権の実体なし ＝ 各地で戦国大名が自立的な分国支配。<br>
+            ・特徴② 畿内や周辺の一部では <span class="blank"><span class="blank-num">(4)</span><span class="blank-text">一向一揆</span></span> などの反乱が盛ん。<br>
+            ・特徴③ <span class="blank"><span class="blank-num">(5)</span><span class="blank-text">寄親・寄子</span></span> 制による国人・地侍などの家臣団への組み込み。<br>
+            ・特徴④ <span class="blank"><span class="blank-num">(6)</span><span class="blank-text">分国</span></span>法 ＝ 領国支配のルール設定 ／ 特徴⑤ 農民支配 ＝ 年貢の徴収 → <strong>検地</strong>の実施<br>
+            ・特徴⑥ 領国経済の振興 ＝ 交通の整備、灌漑の整備、鉱山の開発、<strong>楽市・楽座</strong>の制
+          </div>
+
+          <div class="section-heading">《考察②》「戦国大名はなぜ家臣を領地から引き離し、城下町に集めたのか」を考えてみよう！（参考：教科書p.97「朝倉孝景条々」）</div>
+          <div class="summary-bar" style="font-size:12.5px;">
+            ① <strong>家臣の管理（下剋上を妨げる）</strong>　／　② <strong>軍事編成が容易にできる</strong>
+          </div>
+
+          <div class="section-heading">《考察③》「戦国大名のおこなった検地と 豊臣秀吉の太閤検地ではどこがどう違うか」を考えてみよう！</div>
+          <div style="font-size:12.5px; padding-left:6px; line-height:1.7;">
+            ・戦国大名の<strong>差出（さしだし）検地</strong> ＝ 家臣・領主・農民の<strong>自己申告制</strong>（あまり抵抗が無い）<br>
+            ・豊臣秀吉の<strong>太閤検地</strong> ＝ 検地奉行が<strong>実測</strong>して、納税額を決定
+          </div>
+        `
+      },
+      {
+        page: 14,
+        printNo: "026",
+        date: "授業日 26.11.27",
+        textbook: "教科書 p.96〜97",
+        title: "戦国大名の定めた 分国法のルーツを探る",
+        goal: "日本史（中世〜近世）にかけて制定された法を整理して理解する。",
+        answers: [
+          { num: "(1)", text: "御成敗式目" },
+          { num: "(2)", text: "北条泰時" },
+          { num: "(3)", text: "足利尊氏" },
+          { num: "(4)", text: "武家諸法度" },
+          { num: "(5)", text: "朝倉" },
+          { num: "(6)", text: "城下町への集住" },
+          { num: "(7)", text: "喧嘩両成敗" },
+          { num: "(8)", text: "他国との勝手な通婚禁止" }
+        ],
+        summary: "1232年の御成敗式目から建武式目・戦国大名の分国法・江戸時代の武家諸法度へと続く武家法の歴史と、代表的な3つの分国法（朝倉孝景条々・甲州法度之次第・今川仮名目録）の史料読解をまとめています。",
+        notes: [
+          "上部欄外手書きメモ：「検地」「26.11.27 下山」。",
+          "建武式目（1336年・全17条）：1520年までに約210条の追加法令あり。"
+        ],
+        html: `
+          <div class="goal-box">
+            <span class="goal-label">《授業の目標》</span>
+            <span>日本史（中世〜近世）にかけて制定された法を整理して理解する。</span>
+          </div>
+
+          <div style="border:1px dashed #e2a5a0; background:var(--vermilion-soft); padding:4px 10px; border-radius:4px; margin-bottom:8px; font-size:12px; color:var(--vermilion);">
+            <strong>【欄外手書きメモ】</strong> 検地 ／ 26.11.27 下山
+          </div>
+
+          <div class="section-heading">《考察①》「分国法」成立の歴史をまとめてみよう！</div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1232</span>
+            <div><strong>【鎌倉時代】</strong> <span class="blank"><span class="blank-num">(1)</span><span class="blank-text">御成敗式目</span></span>（貞永式目）の制定（全51条）</div>
+          </div>
+          <div class="sub-list">
+            ① 制定 ＝ 3代執権 <span class="blank"><span class="blank-num">(2)</span><span class="blank-text">北条泰時</span></span> ／ ② 内容 ＝ 御家人の権利や義務などの武士の慣習をまとめた法令。 ／ ③ 意義 ＝ <strong>武家で最初の成文法</strong>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">1336</span>
+            <div><strong>【室町時代】</strong> <strong>建武式目</strong>の制定（全17条） ＝ 制定：<span class="blank"><span class="blank-num">(3)</span><span class="blank-text">足利尊氏</span></span>（建武の新政を否定）<br>
+            <span style="font-size:12px;">※② 1520年までに約210条の追加法令あり。</span></div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge">15c末〜16c</span>
+            <div><strong>【戦国時代】</strong> 戦国大名による <strong>分国法</strong> の制定</div>
+          </div>
+
+          <div class="timeline-row">
+            <span class="year-badge star">★ 1615</span>
+            <div><strong>【江戸時代】</strong> <span class="blank"><span class="blank-num">(4)</span><span class="blank-text">武家諸法度</span></span>（元和令）の制定（全13条） ＝ 以後、将軍の代替わり毎に制定！</div>
+          </div>
+
+          <div class="section-heading">《考察②》いくつかの有名な「分国法」を解釈してみよう！</div>
+
+          <div style="font-size:12.5px; font-weight:700;">
+            1. 朝倉孝景条々（<span class="blank"><span class="blank-num">(5)</span><span class="blank-text">朝倉</span></span>氏・日本最古の分国法、全17条、<span class="blank"><span class="blank-num">(6)</span><span class="blank-text">家臣の城下町への集住</span></span>を強制）
+          </div>
+          <div class="primary-source-box">
+            「当家塁館の外、必国中に城郭を構へさせらるまじく候。総て大身の輩をば、恣く一乗の谷へ引越しめて、其郷其村には、ただ代官、下司のみ居置かるべき事。」
+          </div>
+
+          <div style="font-size:12.5px; font-weight:700;">
+            2. 甲州法度之次第（武田氏・1547年、全55条、<span class="blank"><span class="blank-num">(7)</span><span class="blank-text">喧嘩両成敗</span></span>＝どちらが先に手を出しても双方処罰）
+          </div>
+          <div class="primary-source-box">
+            「喧嘩の事、是非に及ばず成敗を加ふべし。但し、取り懸ると雖も、堪忍せしむるの輩に於いては、罪科に処すべからず。」
+          </div>
+
+          <div style="font-size:12.5px; font-weight:700;">
+            3. 今川仮名目録（今川氏・1526年＆1553年、全33条、<span class="blank"><span class="blank-num">(8)</span><span class="blank-text">他国との勝手な通婚の禁止</span></span>）
+          </div>
+          <div class="primary-source-box">
+            「駿遠両国の輩、或はわたくしとして他国よりよめをとり、或はむこにとり、むすめをつかはすこと、自今以後、これを停止しおわんぬ。」
+          </div>
+        `
+      }
+    ];
+
+    // アプリケーション状態
+    let currentPage = 1;
+    let zoomLevel = 1.0;
+    let isContinuousMode = false;
+    let isRedSheetOn = false;
+    let isAllRevealed = false;
+    let searchQuery = "";
+    let matchedSearchPages = [];
+
+    // DOM参照
+    const viewerCanvas = document.getElementById("viewerCanvas");
+    const thumbList = document.getElementById("thumbList");
+    const pageInput = document.getElementById("pageInput");
+    const prevPageBtn = document.getElementById("prevPageBtn");
+    const nextPageBtn = document.getElementById("nextPageBtn");
+    const zoomLabel = document.getElementById("zoomLabel");
+    const singleModeBtn = document.getElementById("singleModeBtn");
+    const continuousModeBtn = document.getElementById("continuousModeBtn");
+    const redSheetBtn = document.getElementById("redSheetBtn");
+    const revealAllBtn = document.getElementById("revealAllBtn");
+    const searchInput = document.getElementById("searchInput");
+    const searchClearBtn = document.getElementById("searchClearBtn");
+    const searchNextBtn = document.getElementById("searchNextBtn");
+    const searchCount = document.getElementById("searchCount");
+    const sidebarLeft = document.getElementById("sidebarLeft");
+    const toggleLeftBtn = document.getElementById("toggleLeftBtn");
+
+    function initResponsiveSidebars() {
+      if (window.innerWidth < 860) {
+        sidebarLeft.classList.add("collapsed");
+        toggleLeftBtn.classList.remove("active");
+      }
+    }
+
+    function computeFitZoom() {
+      const availableWidth = viewerCanvas.clientWidth - 48;
+      return Math.max(0.45, Math.min(1.15, +(availableWidth / 794).toFixed(2)));
+    }
+
+    function syncSheetSizers() {
+      document.querySelectorAll(".sheet-sizer").forEach((sizer) => {
+        const wrapper = sizer.querySelector(".sheet-wrapper");
+        const sheet = sizer.querySelector(".print-sheet");
+        if (!wrapper || !sheet) return;
+        wrapper.style.transform = `scale(${zoomLevel})`;
+        const naturalHeight = sheet.offsetHeight || 1123;
+        sizer.style.width = `${Math.round(794 * zoomLevel)}px`;
+        sizer.style.height = `${Math.round(naturalHeight * zoomLevel)}px`;
+      });
+      zoomLabel.textContent = `${Math.round(zoomLevel * 100)}%`;
+    }
+
+    function renderThumbnails() {
+      thumbList.innerHTML = "";
+      pdfPages.forEach((p) => {
+        const card = document.createElement("div");
+        card.className = `thumb-card ${p.page === currentPage ? "active" : ""}`;
+        card.dataset.page = p.page;
+        card.innerHTML = `
+          <div class="thumb-top">
+            <span class="thumb-pnum">P.${p.page}</span>
+            <span class="thumb-print-no">No.${p.printNo}</span>
+          </div>
+          <div class="thumb-title">${p.title}</div>
+          <div class="thumb-meta">
+            <span>${p.textbook}</span>
+          </div>
+        `;
+        card.addEventListener("click", () => {
+          goToPage(p.page);
+          if (window.innerWidth < 860) {
+            sidebarLeft.classList.add("collapsed");
+            toggleLeftBtn.classList.remove("active");
+          }
+        });
+        thumbList.appendChild(card);
+      });
+    }
+
+    function applySearchHighlight(htmlStr, query) {
+      if (!query.trim()) return htmlStr;
+      const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const regex = new RegExp(`(?![^<]*>)(${escaped})`, "gi");
+      return htmlStr.replace(regex, '<mark class="search-hl">$1</mark>');
+    }
+
+    function createSheetElement(p) {
+      const sizer = document.createElement("div");
+      sizer.className = "sheet-sizer";
+      sizer.id = `pdf-page-${p.page}`;
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "sheet-wrapper";
+
+      const bodyHtml = applySearchHighlight(p.html, searchQuery);
+      const titleHtml = applySearchHighlight(p.title, searchQuery);
+
+      wrapper.innerHTML = `
+        <article class="print-sheet">
+          <div>
+            <div class="sheet-header">
+              <div class="sheet-no">${p.printNo.split(" ")[0]}</div>
+              <div class="sheet-title-area">
+                <div class="sheet-meta-row">
+                  <span>${p.date} ／ ${p.textbook}</span>
+                  <span>Page ${p.page} / 14</span>
+                </div>
+                <div class="sheet-main-title">${titleHtml}</div>
+              </div>
+            </div>
+            <div class="sheet-body">
+              ${bodyHtml}
+            </div>
+          </div>
+          <div class="sheet-footer">
+            <span>2026年度 1年生 2学期期末考査 歴史プリント</span>
+            <span>中学歴史 ${p.printNo}</span>
+          </div>
+        </article>
+      `;
+
+      wrapper.querySelectorAll(".blank").forEach((el) => {
+        if (isAllRevealed) el.classList.add("revealed");
+        el.addEventListener("click", () => {
+          el.classList.toggle("revealed");
+        });
+      });
+
+      sizer.appendChild(wrapper);
+      return sizer;
+    }
+
+    function renderViewer() {
+      viewerCanvas.innerHTML = "";
+      if (isContinuousMode) {
+        pdfPages.forEach((p) => {
+          viewerCanvas.appendChild(createSheetElement(p));
+        });
+      } else {
+        const pageObj = pdfPages.find((p) => p.page === currentPage) || pdfPages[0];
+        viewerCanvas.appendChild(createSheetElement(pageObj));
+      }
+      requestAnimationFrame(syncSheetSizers);
+      updateControls();
+    }
+
+    function updateControls() {
+      pageInput.value = currentPage;
+      prevPageBtn.disabled = currentPage <= 1;
+      nextPageBtn.disabled = currentPage >= pdfPages.length;
+      zoomLabel.textContent = `${Math.round(zoomLevel * 100)}%`;
+
+      singleModeBtn.classList.toggle("active", !isContinuousMode);
+      continuousModeBtn.classList.toggle("active", isContinuousMode);
+
+      document.querySelectorAll(".thumb-card").forEach((card) => {
+        const p = Number(card.dataset.page);
+        card.classList.toggle("active", p === currentPage);
+        if (p === currentPage) {
+          card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      });
+    }
+
+    function goToPage(pageNum) {
+      const clamped = Math.max(1, Math.min(pdfPages.length, pageNum));
+      currentPage = clamped;
+      if (isContinuousMode) {
+        updateControls();
+        const target = document.getElementById(`pdf-page-${currentPage}`);
+        if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else {
+        renderViewer();
+        viewerCanvas.scrollTop = 0;
+      }
+    }
+
+    prevPageBtn.addEventListener("click", () => goToPage(currentPage - 1));
+    nextPageBtn.addEventListener("click", () => goToPage(currentPage + 1));
+
+    pageInput.addEventListener("change", (e) => {
+      goToPage(Number(e.target.value) || 1);
+    });
+
+    document.getElementById("zoomInBtn").addEventListener("click", () => {
+      zoomLevel = Math.min(1.5, +(zoomLevel + 0.1).toFixed(2));
+      syncSheetSizers();
+    });
+
+    document.getElementById("zoomOutBtn").addEventListener("click", () => {
+      zoomLevel = Math.max(0.45, +(zoomLevel - 0.1).toFixed(2));
+      syncSheetSizers();
+    });
+
+    document.getElementById("fitWidthBtn").addEventListener("click", () => {
+      zoomLevel = computeFitZoom();
+      syncSheetSizers();
+    });
+
+    singleModeBtn.addEventListener("click", () => {
+      if (!isContinuousMode) return;
+      isContinuousMode = false;
+      renderViewer();
+    });
+
+    continuousModeBtn.addEventListener("click", () => {
+      if (isContinuousMode) return;
+      isContinuousMode = true;
+      renderViewer();
+      const target = document.getElementById(`pdf-page-${currentPage}`);
+      if (target) target.scrollIntoView({ block: "start" });
+    });
+
+    redSheetBtn.addEventListener("click", () => {
+      isRedSheetOn = !isRedSheetOn;
+      isAllRevealed = false;
+      document.body.classList.toggle("red-sheet-on", isRedSheetOn);
+      redSheetBtn.classList.toggle("red-sheet-active", isRedSheetOn);
+      redSheetBtn.textContent = isRedSheetOn ? "赤シート ON" : "赤シート";
+      revealAllBtn.style.display = isRedSheetOn ? "inline-flex" : "none";
+      revealAllBtn.textContent = "全めくり";
+      document.querySelectorAll(".blank").forEach((el) => el.classList.remove("revealed"));
+    });
+
+    revealAllBtn.addEventListener("click", () => {
+      isAllRevealed = !isAllRevealed;
+      revealAllBtn.textContent = isAllRevealed ? "すべて隠す" : "全めくり";
+      document.querySelectorAll(".blank").forEach((el) => {
+        el.classList.toggle("revealed", isAllRevealed);
+      });
+    });
+
+    toggleLeftBtn.addEventListener("click", () => {
+      sidebarLeft.classList.toggle("collapsed");
+      toggleLeftBtn.classList.toggle("active");
+    });
+
+    function handleSearchUpdate(val) {
+      searchQuery = val;
+      searchClearBtn.classList.toggle("visible", searchQuery.length > 0);
+      if (!searchQuery.trim()) {
+        matchedSearchPages = [];
+        searchCount.textContent = "";
+        searchNextBtn.classList.remove("visible");
+        renderViewer();
+        return;
+      }
+      const q = searchQuery.toLowerCase();
+      matchedSearchPages = pdfPages
+        .filter(
+          (p) =>
+            p.title.toLowerCase().includes(q) ||
+            p.html.replace(/<[^>]+>/g, "").toLowerCase().includes(q) ||
+            p.notes.join(" ").toLowerCase().includes(q)
+        )
+        .map((p) => p.page);
+      searchCount.textContent = `${matchedSearchPages.length}頁`;
+      searchNextBtn.classList.toggle("visible", matchedSearchPages.length > 1);
+      if (matchedSearchPages.length > 0 && !matchedSearchPages.includes(currentPage)) {
+        currentPage = matchedSearchPages[0];
+      }
+      renderViewer();
+    }
+
+    searchInput.addEventListener("input", (e) => handleSearchUpdate(e.target.value));
+    searchClearBtn.addEventListener("click", () => {
+      searchInput.value = "";
+      handleSearchUpdate("");
+      searchInput.focus();
+    });
+
+    searchNextBtn.addEventListener("click", () => {
+      if (matchedSearchPages.length === 0) return;
+      const idx = matchedSearchPages.indexOf(currentPage);
+      const nextP = matchedSearchPages[(idx + 1) % matchedSearchPages.length];
+      goToPage(nextP);
+    });
+
+    viewerCanvas.addEventListener("scroll", () => {
+      if (!isContinuousMode) return;
+      const sizers = document.querySelectorAll(".sheet-sizer");
+      let closestPage = currentPage;
+      let minDist = Infinity;
+      sizers.forEach((s, idx) => {
+        const rect = s.getBoundingClientRect();
+        const dist = Math.abs(rect.top - 80);
+        if (dist < minDist) {
+          minDist = dist;
+          closestPage = idx + 1;
+        }
+      });
+      if (closestPage !== currentPage) {
+        currentPage = closestPage;
+        updateControls();
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && downloadModal.classList.contains("open")) {
+        downloadModal.classList.remove("open");
+        return;
+      }
+      if (document.activeElement.tagName === "INPUT") return;
+      if (e.key === "ArrowRight" || e.key === "PageDown") goToPage(currentPage + 1);
+      if (e.key === "ArrowLeft" || e.key === "PageUp") goToPage(currentPage - 1);
+    });
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    viewerCanvas.addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    viewerCanvas.addEventListener("touchend", (e) => {
+      if (isContinuousMode || e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 65 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        if (dx < 0) goToPage(currentPage + 1);
+        else goToPage(currentPage - 1);
+      }
+    }, { passive: true });
+
+    // ===== ダウンロードモーダル＆PDF直接生成処理 =====
+    const openDownloadBtn = document.getElementById("openDownloadBtn");
+    const downloadModal = document.getElementById("downloadModal");
+    const closeDownloadBtn = document.getElementById("closeDownloadBtn");
+    const dlCurrentPageTab = document.getElementById("dlCurrentPageTab");
+    const downloadCountSummary = document.getElementById("downloadCountSummary");
+    const redSheetNotice = document.getElementById("redSheetNotice");
+    const customRangeArea = document.getElementById("customRangeArea");
+    const customPagesInput = document.getElementById("customPagesInput");
+    const dlPageChecklist = document.getElementById("dlPageChecklist");
+    const dlStatusMsg = document.getElementById("dlStatusMsg");
+    const executeDownloadBtn = document.getElementById("executeDownloadBtn");
+
+    let downloadFormat = "pdf";
+    let downloadScope = "all";
+    let selectedCustomSet = new Set([1, 2, 3]);
+
+    function parseCustomPageRange(str) {
+      const result = new Set();
+      str.split(/[,、\s]+/).forEach((part) => {
+        if (!part) return;
+        const rangeMatch = part.match(/^(\d+)\s*[-〜~]\s*(\d+)$/);
+        if (rangeMatch) {
+          const start = Math.max(1, Math.min(14, Number(rangeMatch[1])));
+          const end = Math.max(1, Math.min(14, Number(rangeMatch[2])));
+          const [lo, hi] = start <= end ? [start, end] : [end, start];
+          for (let i = lo; i <= hi; i++) result.add(i);
+        } else if (/^\d+$/.test(part)) {
+          const num = Number(part);
+          if (num >= 1 && num <= 14) result.add(num);
+        }
+      });
+      return Array.from(result).sort((a, b) => a - b);
+    }
+
+    function formatPageSetToString(pageSet) {
+      const sorted = Array.from(pageSet).sort((a, b) => a - b);
+      if (sorted.length === 0) return "";
+      const ranges = [];
+      let start = sorted[0];
+      let prev = sorted[0];
+      for (let i = 1; i < sorted.length; i++) {
+        if (sorted[i] === prev + 1) {
+          prev = sorted[i];
+        } else {
+          ranges.push(start === prev ? `${start}` : `${start}-${prev}`);
+          start = sorted[i];
+          prev = sorted[i];
+        }
+      }
+      ranges.push(start === prev ? `${start}` : `${start}-${prev}`);
+      return ranges.join(", ");
+    }
+
+    function getTargetDownloadPages() {
+      if (downloadScope === "all") return pdfPages.map((p) => p.page);
+      if (downloadScope === "current") return [currentPage];
+      return Array.from(selectedCustomSet).sort((a, b) => a - b);
+    }
+
+    function refreshDownloadModalUI() {
+      dlCurrentPageTab.textContent = `現在のページ (P.${currentPage})`;
+      redSheetNotice.style.display = isRedSheetOn ? "inline" : "none";
+
+      document.querySelectorAll(".dl-format-card").forEach((card) => {
+        card.classList.toggle("selected", card.dataset.format === downloadFormat);
+      });
+
+      document.querySelectorAll(".dl-scope-tab").forEach((tab) => {
+        tab.classList.toggle("selected", tab.dataset.scope === downloadScope);
+      });
+
+      customRangeArea.classList.toggle("open", downloadScope === "custom");
+
+      const pages = getTargetDownloadPages();
+      downloadCountSummary.textContent = pages.length > 0 ? `${pages.length}ページ選択中` : "未選択";
+
+      const formatLabel = downloadFormat === "pdf" ? "PDF" : downloadFormat === "html" ? "HTML" : "テキスト";
+      executeDownloadBtn.textContent = `${formatLabel}をダウンロード`;
+      executeDownloadBtn.disabled = pages.length === 0;
+
+      dlPageChecklist.innerHTML = pdfPages
+        .map((p) => {
+          const isChecked = selectedCustomSet.has(p.page);
+          return `
+            <label class="dl-check-row ${isChecked ? "checked" : ""}" data-p="${p.page}">
+              <input type="checkbox" ${isChecked ? "checked" : ""} style="accent-color:#2f5670;" />
+              <span class="dl-check-pnum">P.${p.page}</span>
+              <span class="dl-check-title">${p.title}</span>
+            </label>
+          `;
+        })
+        .join("");
+
+      dlPageChecklist.querySelectorAll(".dl-check-row").forEach((row) => {
+        const checkbox = row.querySelector("input");
+        checkbox.addEventListener("change", () => {
+          const pNum = Number(row.dataset.p);
+          if (checkbox.checked) selectedCustomSet.add(pNum);
+          else selectedCustomSet.delete(pNum);
+          customPagesInput.value = formatPageSetToString(selectedCustomSet);
+          refreshDownloadModalUI();
+        });
+      });
+    }
+
+    openDownloadBtn.addEventListener("click", () => {
+      dlStatusMsg.textContent = "ブラウザから直接ファイルを保存します";
+      refreshDownloadModalUI();
+      downloadModal.classList.add("open");
+    });
+
+    closeDownloadBtn.addEventListener("click", () => {
+      downloadModal.classList.remove("open");
+    });
+
+    downloadModal.addEventListener("click", (e) => {
+      if (e.target === downloadModal) {
+        downloadModal.classList.remove("open");
+      }
+    });
+
+    document.querySelectorAll(".dl-format-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        downloadFormat = card.dataset.format;
+        refreshDownloadModalUI();
+      });
+    });
+
+    document.querySelectorAll(".dl-scope-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        downloadScope = tab.dataset.scope;
+        refreshDownloadModalUI();
+      });
+    });
+
+    customPagesInput.addEventListener("input", () => {
+      selectedCustomSet = new Set(parseCustomPageRange(customPagesInput.value));
+      refreshDownloadModalUI();
+    });
+
+    document.getElementById("selectAllPagesBtn").addEventListener("click", () => {
+      selectedCustomSet = new Set(pdfPages.map((p) => p.page));
+      customPagesInput.value = "1-14";
+      refreshDownloadModalUI();
+    });
+
+    document.getElementById("clearAllPagesBtn").addEventListener("click", () => {
+      selectedCustomSet.clear();
+      customPagesInput.value = "";
+      refreshDownloadModalUI();
+    });
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    async function generateDirectPdf(selectedObjs, filename) {
+      if (!window.jspdf || !window.html2canvas) {
+        dlStatusMsg.textContent = "PDFライブラリの読み込みに失敗しました。通信環境をご確認ください。";
+        return;
+      }
+
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const stage = document.createElement("div");
+      stage.className = "pdf-render-stage";
+      document.body.appendChild(stage);
+
+      try {
+        for (let i = 0; i < selectedObjs.length; i++) {
+          const p = selectedObjs[i];
+          executeDownloadBtn.textContent = `PDF作成中... (${i + 1}/${selectedObjs.length})`;
+          dlStatusMsg.textContent = `P.${p.page}「${p.title}」を書き出しています...`;
+
+          stage.innerHTML = `
+            <article class="print-sheet" style="box-shadow:none; margin:0;">
+              <div>
+                <div class="sheet-header">
+                  <div class="sheet-no">${p.printNo.split(" ")[0]}</div>
+                  <div class="sheet-title-area">
+                    <div class="sheet-meta-row">
+                      <span>${p.date} ／ ${p.textbook}</span>
+                      <span>Page ${p.page} / 14</span>
+                    </div>
+                    <div class="sheet-main-title">${p.title}</div>
+                  </div>
+                </div>
+                <div class="sheet-body">${p.html}</div>
+              </div>
+              <div class="sheet-footer">
+                <span>2026年度 1年生 2学期期末考査 歴史プリント</span>
+                <span>中学歴史 ${p.printNo}</span>
+              </div>
+            </article>
+          `;
+
+          if (isAllRevealed) {
+            stage.querySelectorAll(".blank").forEach((el) => el.classList.add("revealed"));
+          }
+
+          const sheetEl = stage.querySelector(".print-sheet");
+          const canvas = await window.html2canvas(sheetEl, {
+            scale: 2,
+            useCORS: true,
+            backgroundColor: "#fffef9",
+            logging: false
+          });
+
+          const imgData = canvas.toDataURL("image/jpeg", 0.94);
+          const pageWidth = 210;
+          const pageHeight = 297;
+          const imgHeight = (canvas.height * pageWidth) / canvas.width;
+
+          if (i > 0) pdf.addPage();
+          pdf.addImage(imgData, "JPEG", 0, 0, pageWidth, Math.min(pageHeight, imgHeight));
+        }
+
+        pdf.save(filename);
+        dlStatusMsg.textContent = "ダウンロードが完了しました！";
+        setTimeout(() => {
+          downloadModal.classList.remove("open");
+        }, 600);
+      } catch (err) {
+        dlStatusMsg.textContent = "PDF生成中にエラーが発生しました。";
+      } finally {
+        document.body.removeChild(stage);
+      }
+    }
+
+    executeDownloadBtn.addEventListener("click", async () => {
+      const selectedNums = getTargetDownloadPages();
+      if (selectedNums.length === 0) return;
+
+      const selectedObjs = pdfPages.filter((p) => selectedNums.includes(p.page));
+      const scopeTag =
+        downloadScope === "all"
+          ? "全14ページ"
+          : downloadScope === "current"
+          ? `P${currentPage}`
+          : `P${selectedNums.join("-")}`;
+
+      if (downloadFormat === "pdf") {
+        executeDownloadBtn.disabled = true;
+        await generateDirectPdf(selectedObjs, `歴史プリント_${scopeTag}.pdf`);
+        executeDownloadBtn.disabled = false;
+        refreshDownloadModalUI();
+        return;
+      }
+
+      if (downloadFormat === "html") {
+        const styleBlock = document.querySelector("style").innerHTML;
+        const sheetsMarkup = selectedObjs
+          .map(
+            (p) => `
+            <article class="print-sheet" style="margin:0 auto 24px; page-break-after:always;">
+              <div>
+                <div class="sheet-header">
+                  <div class="sheet-no">${p.printNo.split(" ")[0]}</div>
+                  <div class="sheet-title-area">
+                    <div class="sheet-meta-row">
+                      <span>${p.date} ／ ${p.textbook}</span>
+                      <span>Page ${p.page} / 14</span>
+                    </div>
+                    <div class="sheet-main-title">${p.title}</div>
+                  </div>
+                </div>
+                <div class="sheet-body">${p.html}</div>
+              </div>
+              <div class="sheet-footer">
+                <span>2026年度 1年生 2学期期末考査 歴史プリント</span>
+                <span>中学歴史 ${p.printNo}</span>
+              </div>
+            </article>`
+          )
+          .join("");
+        const standaloneHtml = `<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>歴史プリント_${scopeTag}</title><style>${styleBlock} body{background:#f3efe6;height:auto;overflow:auto;padding:24px;}</style></head><body>${sheetsMarkup}</body></html>`;
+        triggerBlobDownload(new Blob([standaloneHtml], { type: "text/html;charset=utf-8" }), `歴史プリント_${scopeTag}.html`);
+        downloadModal.classList.remove("open");
+        return;
+      }
+
+      if (downloadFormat === "txt") {
+        const textContent = selectedObjs
+          .map((p) => {
+            const ansLine = p.answers.map((a) => `${a.num} ${a.text}`).join(" ／ ");
+            const noteLines = p.notes.map((n) => `・${n}`).join("\n");
+            return `========================================\n[P.${p.page} / No.${p.printNo}] ${p.title} (${p.textbook})\n========================================\n【要点】\n${p.summary}\n\n【解読済み解答】\n${ansLine}\n\n【補足・手書きメモ】\n${noteLines}\n`;
+          })
+          .join("\n");
+        triggerBlobDownload(new Blob([textContent], { type: "text/plain;charset=utf-8" }), `歴史プリントまとめ_${scopeTag}.txt`);
+        downloadModal.classList.remove("open");
+      }
+    });
+
+    // ウィンドウリサイズ時の自動調整
+    window.addEventListener("resize", () => {
+      syncSheetSizers();
+    });
+
+    // 初期表示
+    window.onload = function () {
+      initResponsiveSidebars();
+      renderThumbnails();
+      zoomLevel = computeFitZoom();
+      renderViewer();
+    };
+  </script>
+</body>
+</html>
