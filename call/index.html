@@ -1,0 +1,2035 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voton Call — P2P通話 & 画面共有スタジオ</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- QRコード生成 & 読み取りライブラリ -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <!-- Google Fonts: Inter, Plus Jakarta Sans & Noto Sans JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            ecru: {
+              50: '#FCFBF8',
+              100: '#F7F4EC',
+              200: '#EFE9DB',
+              300: '#E2D8C3',
+              400: '#CBBBA0',
+              500: '#A69376',
+              700: '#5C5243',
+              800: '#3B342B',
+              900: '#24201A',
+            },
+            accent: {
+              500: '#C86D51', // テラコッタ・ウォームコーラル
+              600: '#B3593E',
+              sage: '#4E7A65', // セージグリーン
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* 生成り色の背景とやわらかな光のオーブ */
+    body {
+      background-color: #F6F2E9;
+      background-image:
+        radial-gradient(at 12% 18%, rgba(235, 217, 190, 0.78) 0px, transparent 52%),
+        radial-gradient(at 88% 15%, rgba(215, 226, 214, 0.68) 0px, transparent 50%),
+        radial-gradient(at 78% 85%, rgba(233, 206, 189, 0.62) 0px, transparent 55%),
+        radial-gradient(at 18% 82%, rgba(226, 218, 200, 0.72) 0px, transparent 50%);
+      background-attachment: fixed;
+    }
+
+    /* グラスモーフィズム共通スタイル */
+    .glass-panel {
+      background: rgba(255, 253, 248, 0.62);
+      backdrop-filter: blur(22px) saturate(145%);
+      -webkit-backdrop-filter: blur(22px) saturate(145%);
+      border: 1px solid rgba(255, 255, 255, 0.82);
+      box-shadow:
+        0 18px 40px -12px rgba(72, 58, 38, 0.08),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.92);
+    }
+
+    .glass-subpanel {
+      background: rgba(247, 243, 234, 0.58);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: inset 0 1px 2px rgba(72, 58, 38, 0.04);
+    }
+
+    .glass-header {
+      background: rgba(252, 250, 244, 0.7);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border-bottom: 1px solid rgba(216, 206, 188, 0.55);
+    }
+
+    .glass-btn {
+      background: rgba(255, 254, 250, 0.76);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(210, 198, 178, 0.65);
+      box-shadow: 0 4px 12px rgba(72, 58, 38, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .glass-btn:hover {
+      background: rgba(255, 255, 255, 0.95);
+      border-color: rgba(180, 165, 140, 0.88);
+      transform: translateY(-1px);
+    }
+
+    /* カスタムスクロールバー */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(240, 234, 221, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(182, 168, 145, 0.6);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(150, 136, 114, 0.8);
+    }
+
+    .mirror-video {
+      transform: scaleX(-1);
+    }
+
+    @keyframes pulse-ring {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(1.18); opacity: 0; }
+      100% { transform: scale(0.95); opacity: 0; }
+    }
+    .pulse-ring {
+      animation: pulse-ring 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    /* =========================================================================
+       P2P -> Call (C + a + ll) -> Voton Call 正確な位置入替モーフィング演出
+       P(左) -> C(左)
+       2(中央) -> ll(右端へスライド)
+       P(右) -> a(中央へスライド)
+       ========================================================================= */
+    .morph-char {
+      display: inline-block;
+      transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+      will-change: transform, opacity;
+    }
+    .morph-stage-glow {
+      background: radial-gradient(circle, rgba(200, 109, 81, 0.16) 0%, rgba(252, 251, 248, 0) 70%);
+    }
+
+    /* QRスキャン枠のレーザーライン */
+    @keyframes scan-line {
+      0%, 100% { transform: translateY(0px); opacity: 0.4; }
+      50% { transform: translateY(180px); opacity: 1; }
+    }
+    .qr-scan-laser {
+      animation: scan-line 2.4s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="text-ecru-900 min-h-screen flex flex-col antialiased selection:bg-accent-500 selection:text-white overflow-x-hidden">
+
+  <!-- =========================================================================
+       スプラッシュイントロ演出: P2P -> (2がllへ、PPの2つがCaへ位置入替) -> Voton Call
+       ========================================================================= -->
+  <div id="intro-splash" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#F6F2E9]/92 backdrop-blur-2xl transition-opacity duration-700">
+    <div class="relative flex flex-col items-center justify-center p-10 rounded-[2.5rem] glass-panel max-w-lg w-[90%] text-center overflow-hidden">
+      <div class="absolute inset-0 morph-stage-glow pointer-events-none"></div>
+
+      <!-- ステータスマイクロラベル -->
+      <div id="intro-sub-badge" class="mb-5 px-3.5 py-1 rounded-full bg-white/75 border border-ecru-300/80 text-[11px] font-display font-bold tracking-widest uppercase text-ecru-700 transition-all duration-500">
+        Direct Peer-to-Peer Protocol
+      </div>
+
+      <!-- メイン・タイポグラフィ・モーフィングステージ -->
+      <div class="relative h-20 flex items-center justify-center font-display font-extrabold text-4xl sm:text-5xl tracking-tight text-ecru-900 select-none">
+        <!-- "Voton " スライドイン領域 -->
+        <span id="morph-voton" class="inline-block overflow-hidden whitespace-nowrap text-ecru-900 transition-all duration-700 ease-out" style="max-width: 0px; opacity: 0; margin-right: 0px;">
+          Voton
+        </span>
+
+        <!-- P 2 P -> C a ll 変形ユニット -->
+        <span class="inline-flex items-center justify-center relative">
+          <!-- 左の P -> C (位置そのまま) -->
+          <span id="morph-left-p" class="morph-char text-accent-500 w-[0.68em] text-center">P</span>
+          <!-- 真ん中の 2 -> ll (右端へスライド) -->
+          <span id="morph-center-2" class="morph-char text-ecru-900 w-[0.58em] text-center">2</span>
+          <!-- 右の P -> a (左へスライドしてCとllの間に入る) -->
+          <span id="morph-right-p" class="morph-char text-accent-500 w-[0.62em] text-center">P</span>
+        </span>
+      </div>
+
+      <!-- 下部プログレスライン -->
+      <div class="mt-6 w-44 h-1 rounded-full bg-ecru-200/80 overflow-hidden">
+        <div id="intro-progress-bar" class="h-full bg-gradient-to-r from-accent-500 to-amber-600 rounded-full transition-all duration-1000 ease-out" style="width: 15%;"></div>
+      </div>
+      <p id="intro-caption" class="mt-3 text-xs text-ecru-700 font-medium">
+        P2Pダイレクト接続エンジンを起動中...
+      </p>
+    </div>
+  </div>
+
+  <!-- トースト通知コンテナ -->
+  <div id="toast-container" class="fixed top-4 right-4 z-40 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ヘッダーナビゲーション (ガラス調 + 常時再生できるロゴ演出) -->
+  <header class="w-full glass-header sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- ロゴエリア (クリックでP2P->Call演出をいつでもリプレイ可能) -->
+      <button onclick="replayHeaderMorph()" title="クリックでP2P→Call演出を再生" class="flex items-center gap-3 text-left group focus:outline-none">
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-white/90 to-ecru-200/80 border border-white shadow-sm flex items-center justify-center group-hover:scale-105 transition-transform">
+          <svg class="w-5 h-5 text-accent-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center font-display font-extrabold text-lg sm:text-xl tracking-tight text-ecru-900 leading-none">
+            <span id="hdr-voton" class="inline-block overflow-hidden whitespace-nowrap transition-all duration-500" style="max-width: 90px; opacity: 1; margin-right: 5px;">Voton</span>
+            <!-- 正しく "Call" と読める並び (C + a + ll) -->
+            <span class="inline-flex items-center text-accent-500">
+              <span id="hdr-left-p" class="morph-char">C</span><span id="hdr-right-p" class="morph-char">a</span><span id="hdr-center-2" class="morph-char text-ecru-900">ll</span>
+            </span>
+          </div>
+          <p class="text-[11px] text-ecru-700 hidden sm:block mt-0.5">生成りグラス空間・P2P画面共有スタジオ</p>
+        </div>
+      </button>
+
+      <!-- モード切替 & 接続ステータスバッジ -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button id="back-to-choice-btn" onclick="showChoiceView()" class="hidden px-3 py-1.5 rounded-full glass-btn text-ecru-800 text-xs font-semibold">
+          ← 選択に戻る
+        </button>
+        <div id="connection-badge" class="flex items-center gap-2 px-3.5 py-1.5 rounded-full glass-subpanel text-xs font-medium text-ecru-800">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-accent-sage"></span>
+          <span id="status-text">P2P待機中</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ領域 -->
+  <main class="flex-1 flex flex-col max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- =========================================================================
+         VIEW 0: スタート選択画面（「ルームをつくる」か「参加する」かを選択）
+         ========================================================================= -->
+    <section id="choice-view" class="flex-1 flex flex-col items-center justify-center my-auto py-4">
+      <div class="text-center max-w-xl mx-auto mb-8">
+        <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-[11px] font-display font-bold tracking-widest uppercase bg-white/75 border border-ecru-300/80 text-ecru-700 mb-3">
+          Serverless WebRTC Studio
+        </span>
+        <h1 class="text-2xl sm:text-4xl font-display font-extrabold text-ecru-900 tracking-tight">
+          Voton Call をはじめましょう
+        </h1>
+        <p class="text-xs sm:text-sm text-ecru-700 mt-2.5 leading-relaxed">
+          画面共有やビデオ通話をサーバーレスで直接接続。<br class="hidden sm:inline" />新しくルームを作成するか、QRコード・招待コードで参加してください。
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl w-full">
+        <!-- カード1: ルームをつくる -->
+        <button onclick="enterCreateRoomMode()" class="glass-panel rounded-[2.25rem] p-7 sm:p-9 text-left group hover:bg-white/80 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between border-2 border-white/85 hover:border-accent-500/40">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-accent-500 text-white flex items-center justify-center shadow-lg shadow-accent-500/25 mb-6 group-hover:scale-105 transition-transform">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+            </div>
+            <span class="text-[11px] font-display font-bold uppercase tracking-wider text-accent-600">Host a Session</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-ecru-900 mt-1">ルームをつくる</h2>
+            <p class="text-xs sm:text-sm text-ecru-700 mt-2.5 leading-relaxed">
+              自分の画面共有やカメラを準備して、招待用のQRコード・ルームIDを発行します。相手を招待して通話を開始したい方はこちら。
+            </p>
+          </div>
+          <div class="mt-7 pt-4 border-t border-ecru-300/60 flex items-center justify-between text-xs font-bold text-accent-600">
+            <span>画面共有をセットして作成</span>
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
+
+        <!-- カード2: ルームに参加する -->
+        <button onclick="enterJoinRoomMode()" class="glass-panel rounded-[2.25rem] p-7 sm:p-9 text-left group hover:bg-white/80 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between border-2 border-white/85 hover:border-accent-sage/40">
+          <div>
+            <div class="w-14 h-14 rounded-2xl bg-accent-sage text-white flex items-center justify-center shadow-lg shadow-emerald-900/20 mb-6 group-hover:scale-105 transition-transform">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+              </svg>
+            </div>
+            <span class="text-[11px] font-display font-bold uppercase tracking-wider text-accent-sage">Join a Session</span>
+            <h2 class="text-xl sm:text-2xl font-bold text-ecru-900 mt-1">ルームに参加する</h2>
+            <p class="text-xs sm:text-sm text-ecru-700 mt-2.5 leading-relaxed">
+              カメラでのQRコード読み取り、QR画像の読み込み、またはルームID・招待コードを入力してホストの通話に参加します。
+            </p>
+          </div>
+          <div class="mt-7 pt-4 border-t border-ecru-300/60 flex items-center justify-between text-xs font-bold text-accent-sage">
+            <span>QR読み取り / コード入力へ</span>
+            <span class="group-hover:translate-x-1 transition-transform">→</span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         VIEW 1A: ルームをつくる画面 (画面共有プレビュー + 招待QRコード発行)
+         ========================================================================= -->
+    <section id="create-view" class="hidden flex-1 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start my-auto">
+      
+      <!-- 左カラム: 画面共有＆メディア事前プレビュー (主役エリア) -->
+      <div class="lg:col-span-7 flex flex-col gap-4">
+        <div class="glass-panel rounded-[2rem] p-5 sm:p-7">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-accent-500/12 text-accent-600 border border-accent-500/25 mb-1.5">
+                Host Setup · Screen &amp; Camera
+              </span>
+              <h2 class="text-lg sm:text-xl font-bold text-ecru-900">画面共有・カメラ事前プレビュー</h2>
+            </div>
+            <!-- 画質プリセット -->
+            <div class="flex items-center gap-2 glass-subpanel px-3 py-1.5 rounded-full">
+              <label for="quality-select" class="text-xs text-ecru-700 font-medium">共有画質:</label>
+              <select id="quality-select" class="bg-transparent text-xs font-bold text-ecru-900 pr-1 focus:outline-none cursor-pointer">
+                <option value="1080p60" class="bg-ecru-50">1080p 60fps (滑らか・動画向け)</option>
+                <option value="1080p30" selected class="bg-ecru-50">1080p 30fps (標準・資料共有向け)</option>
+                <option value="720p30" class="bg-ecru-50">720p 30fps (軽量・省データ)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- プレビューモニター枠 -->
+          <div class="relative w-full aspect-video bg-ecru-900/95 rounded-2xl overflow-hidden border border-white/70 shadow-inner flex items-center justify-center group">
+            <video id="lobby-preview-video" autoplay playsinline muted class="w-full h-full object-contain hidden"></video>
+            
+            <!-- 未選択時のプレースホルダー -->
+            <div id="lobby-placeholder" class="flex flex-col items-center text-center p-6 max-w-md">
+              <div class="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-md border border-white/20 flex items-center justify-center mb-4 text-ecru-200">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+              </div>
+              <p class="text-sm sm:text-base font-semibold text-ecru-50 mb-1.5">共有する画面またはカメラを選択してください</p>
+              <p class="text-xs text-ecru-300 leading-relaxed">
+                「画面共有をセット」を押すと、PC画面やアプリウィンドウをプレビュー確認したまま相手を招待できます。
+              </p>
+            </div>
+
+            <!-- 現在のソースラベル -->
+            <div id="lobby-source-badge" class="hidden absolute top-3 left-3 px-3.5 py-1 rounded-full bg-ecru-900/75 backdrop-blur-md border border-white/20 text-xs font-medium text-emerald-300 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="lobby-source-text">画面共有スタンバイ中</span>
+            </div>
+          </div>
+
+          <!-- ソース切替アクションボタン群 -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
+            <button onclick="prepareScreenShare()" class="flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-accent-500 hover:bg-accent-600 text-white font-semibold text-sm shadow-lg shadow-accent-500/25 transition active:scale-[0.98]">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+              </svg>
+              <span>画面共有をセット</span>
+            </button>
+
+            <button onclick="prepareCamera()" class="flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl glass-btn text-ecru-900 font-semibold text-sm active:scale-[0.98]">
+              <svg class="w-5 h-5 text-ecru-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span>カメラをセット</span>
+            </button>
+
+            <button onclick="toggleLobbyMic()" class="flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl glass-btn text-ecru-900 font-semibold text-sm active:scale-[0.98]">
+              <svg id="lobby-mic-icon" class="w-5 h-5 text-accent-sage" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+              </svg>
+              <span id="lobby-mic-text">マイク: 待機</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右カラム: ホスト招待用 QRコード & ルームID -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+        <div class="glass-panel rounded-[2rem] p-5 sm:p-7">
+          <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-emerald-700/10 text-accent-sage border border-emerald-700/20 mb-1.5">
+            Invite Guest · QR &amp; ID
+          </span>
+          <h2 class="text-lg sm:text-xl font-bold text-ecru-900 mb-4">相手を招待する</h2>
+
+          <!-- QRコード表示ボックス -->
+          <div class="p-4 rounded-2xl glass-subpanel flex flex-col sm:flex-row items-center gap-4 mb-4">
+            <div id="host-qrcode-box" class="bg-white p-2.5 rounded-2xl shadow-sm border border-ecru-200 shrink-0 flex items-center justify-center w-[124px] h-[124px]">
+              <!-- QRコードがJSで描画される -->
+            </div>
+            <div class="flex-1 text-center sm:text-left space-y-2">
+              <p class="text-xs font-bold text-ecru-900">招待用QRコード</p>
+              <p class="text-[11px] text-ecru-700 leading-relaxed">
+                相手のスマホやPCで「ルームに参加する」→「QR読み取り」からスキャンするとルームIDが自動入力されます。
+              </p>
+              <button onclick="copyInviteLink()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-btn text-[11px] font-bold text-accent-600">
+                <span>招待URLをコピー</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 自分のルームID -->
+          <div class="p-4 rounded-2xl glass-subpanel space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-ecru-700">あなたのルームID（同ブラウザ別タブ用）</span>
+              <span class="text-[11px] text-accent-sage font-bold">着信待機中</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="my-peer-id-input" type="text" readonly value="生成中..." class="w-full bg-white/85 border border-ecru-300/80 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-ecru-900 focus:outline-none select-all" />
+              <button onclick="copyMyId()" class="px-4 py-2.5 rounded-xl glass-btn text-xs font-bold text-ecru-900 shrink-0 active:scale-95">
+                コピー
+              </button>
+            </div>
+          </div>
+
+          <!-- 外部ネットワーク・別端末向け手動コード発行 -->
+          <div class="mt-4 p-4 rounded-2xl glass-subpanel space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-ecru-800">別端末・別ブラウザと直接繋ぐ場合</span>
+              <button onclick="createManualOffer()" class="px-3 py-1.5 rounded-full bg-accent-500 hover:bg-accent-600 text-white text-[11px] font-bold shadow-sm transition">
+                招待コード発行
+              </button>
+            </div>
+            <p class="text-[11px] text-ecru-700">
+              発行された招待コードを相手に送り、相手から返ってきた応答コードを下に貼るとサーバーレスで直結します。
+            </p>
+            <div id="host-sdp-area" class="hidden space-y-2 pt-1">
+              <div class="flex gap-1.5">
+                <input id="host-offer-output" type="text" readonly placeholder="招待コード..." class="flex-1 bg-white/90 border border-ecru-300 rounded-xl px-3 py-2 text-[11px] font-mono text-ecru-900" />
+                <button onclick="copyHostOfferCode()" class="px-3 py-2 rounded-xl glass-btn text-[11px] font-bold text-ecru-900">コピー</button>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="host-answer-input" type="text" placeholder="相手からの応答コードを貼り付け..." class="flex-1 bg-white/90 border border-ecru-300 rounded-xl px-3 py-2 text-[11px] font-mono text-ecru-900" />
+                <button onclick="applyHostAnswerCode()" class="px-3 py-2 rounded-xl bg-ecru-900 text-white text-[11px] font-bold">接続</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         VIEW 1B: ルームに参加する画面 (QRコード読み取り + コード/ID入力)
+         ========================================================================= -->
+    <section id="join-view" class="hidden flex-1 max-w-3xl w-full mx-auto my-auto">
+      <div class="glass-panel rounded-[2.25rem] p-6 sm:p-8 space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-ecru-300/60 pb-4">
+          <div>
+            <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-emerald-700/10 text-accent-sage border border-emerald-700/20 mb-1">
+              Join Room · Scan or Enter Code
+            </span>
+            <h2 class="text-xl sm:text-2xl font-bold text-ecru-900">ルームに参加する</h2>
+          </div>
+
+          <!-- タブ切替: QR読み取り / コード・ID入力 -->
+          <div class="flex p-1 rounded-2xl glass-subpanel">
+            <button id="tab-qr-btn" onclick="switchJoinTab('qr')" class="px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition">
+              QRコード読み取り
+            </button>
+            <button id="tab-code-btn" onclick="switchJoinTab('code')" class="px-4 py-2 rounded-xl text-xs font-semibold text-ecru-700 hover:text-ecru-900 transition">
+              ID・招待コード入力
+            </button>
+          </div>
+        </div>
+
+        <!-- タブ1: QRコード読み取り (カメラリアルタイムスキャン + 画像ファイル読込) -->
+        <div id="join-panel-qr" class="space-y-4">
+          <div class="relative w-full max-w-md mx-auto aspect-square bg-ecru-900 rounded-3xl overflow-hidden border-2 border-white/80 shadow-inner flex flex-col items-center justify-center">
+            <video id="qr-scanner-video" playsinline muted class="w-full h-full object-cover hidden"></video>
+            <canvas id="qr-scanner-canvas" class="hidden"></canvas>
+
+            <!-- スキャンガイド枠 -->
+            <div id="qr-scanner-overlay" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
+              <div class="w-52 h-52 border-2 border-accent-500 rounded-2xl relative shadow-[0_0_0_9999px_rgba(36,32,26,0.45)]">
+                <div class="w-full h-0.5 bg-accent-500 shadow-[0_0_8px_#C86D51] qr-scan-laser"></div>
+              </div>
+            </div>
+
+            <!-- カメラ停止中の案内 -->
+            <div id="qr-scanner-placeholder" class="p-6 text-center space-y-4">
+              <div class="w-16 h-16 mx-auto rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-ecru-200">
+                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+              </div>
+              <div>
+                <p class="text-sm font-bold text-ecru-50">カメラでQRコードをスキャン</p>
+                <p class="text-xs text-ecru-300 mt-1">ホストの画面に表示されたQRコードをかざしてください</p>
+              </div>
+              <button onclick="startQrCameraScanner()" class="px-5 py-2.5 rounded-full bg-accent-500 hover:bg-accent-600 text-white text-xs font-bold shadow-lg transition">
+                カメラを起動して読み取る
+              </button>
+            </div>
+          </div>
+
+          <!-- スキャン停止ボタン & 画像ファイルからのQR読み取り -->
+          <div class="flex flex-wrap items-center justify-center gap-3">
+            <button id="stop-qr-cam-btn" onclick="stopQrCameraScanner()" class="hidden px-4 py-2 rounded-full glass-btn text-xs font-bold text-rose-700">
+              カメラを停止
+            </button>
+            <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-full glass-btn text-xs font-bold text-ecru-900">
+              <svg class="w-4 h-4 text-accent-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>QRコード画像を選択して読み取る</span>
+              <input type="file" accept="image/*" onchange="decodeQrFromImageFile(event)" class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <!-- タブ2: ルームID / 招待コード直接入力 -->
+        <div id="join-panel-code" class="hidden space-y-5">
+          <!-- ルームID入力（同ブラウザ別タブ / 招待URL貼り付け対応） -->
+          <div class="p-5 rounded-2xl glass-subpanel space-y-3">
+            <label for="remote-peer-id-input" class="block text-xs font-bold text-ecru-900">
+              1. ルームID または 招待URL を入力して参加
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2.5">
+              <input id="remote-peer-id-input" type="text" placeholder="例: voton-abc123 または招待URL" class="flex-1 bg-white/90 border border-ecru-300 focus:border-accent-500 rounded-xl px-4 py-3 text-sm font-mono text-ecru-900 placeholder-ecru-400 focus:outline-none" />
+              <button onclick="initiateCall()" class="px-6 py-3 rounded-xl bg-accent-sage hover:opacity-95 text-white text-sm font-bold shadow-lg shadow-emerald-900/15 transition shrink-0">
+                このルームに参加
+              </button>
+            </div>
+          </div>
+
+          <!-- 別端末・別ブラウザ用の招待コード(SDP)入力 -->
+          <div class="p-5 rounded-2xl glass-subpanel space-y-3">
+            <label for="guest-offer-input" class="block text-xs font-bold text-ecru-900">
+              2. ホストから送られた「招待コード(長文)」で参加する場合
+            </label>
+            <textarea id="guest-offer-input" rows="3" placeholder="ホストが発行した招待コードをここに貼り付けてください..." class="w-full bg-white/90 border border-ecru-300 focus:border-accent-500 rounded-xl p-3 text-xs font-mono text-ecru-900 focus:outline-none"></textarea>
+            <button onclick="processGuestOfferCode()" class="w-full py-3 rounded-xl bg-ecru-900 hover:bg-ecru-800 text-ecru-50 text-xs font-bold transition">
+              招待コードを読み込んで応答コードを生成
+            </button>
+
+            <!-- 生成された応答コードをホストへ返却 -->
+            <div id="guest-answer-box" class="hidden pt-2 space-y-2 border-t border-ecru-300/60">
+              <p class="text-xs font-bold text-accent-600">✓ 応答コードができました！コピーしてホストに送ると通話が始まります：</p>
+              <div class="flex gap-2">
+                <input id="guest-answer-output" type="text" readonly class="flex-1 bg-white/90 border border-ecru-300 rounded-xl px-3 py-2 text-xs font-mono text-ecru-900" />
+                <button onclick="copyGuestAnswerCode()" class="px-4 py-2 rounded-xl bg-accent-500 text-white text-xs font-bold">コピー</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 参加前のマイク・カメラ簡易トグル -->
+        <div class="pt-3 border-t border-ecru-300/60 flex flex-wrap items-center justify-between gap-3">
+          <span class="text-xs text-ecru-700 font-medium">参加時の初期デバイス設定:</span>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleLobbyMic()" class="px-3.5 py-2 rounded-full glass-btn text-xs font-bold text-ecru-900 flex items-center gap-1.5">
+              <span id="join-mic-status">マイク: 待機</span>
+            </button>
+            <button onclick="prepareCamera()" class="px-3.5 py-2 rounded-full glass-btn text-xs font-bold text-ecru-900 flex items-center gap-1.5">
+              <span id="join-cam-status">カメラ: オフ</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================================
+         VIEW 2: アクティブ通話 & 画面共有スタジオ画面 (接続完了時に表示)
+         ========================================================================= -->
+    <section id="studio-view" class="hidden flex-1 flex flex-col gap-4">
+      
+      <!-- 上部情報バー -->
+      <div class="flex flex-wrap items-center justify-between gap-3 glass-panel rounded-2xl px-4 py-3">
+        <div class="flex items-center gap-3">
+          <span class="flex items-center gap-1.5 text-xs font-bold text-accent-sage">
+            <span class="w-2 h-2 rounded-full bg-accent-sage animate-ping"></span>
+            Voton Call 接続中
+          </span>
+          <span class="text-ecru-400">|</span>
+          <span id="connected-peer-label" class="text-xs font-mono font-semibold text-ecru-800">相手: ---</span>
+          <span id="call-timer" class="text-xs font-mono font-bold text-ecru-800 bg-white/70 px-2.5 py-0.5 rounded-full border border-ecru-300/80">00:00</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- レイアウト切替ボタン -->
+          <button onclick="toggleLayoutMode()" id="layout-toggle-btn" class="px-3.5 py-1.5 rounded-full glass-btn text-xs font-semibold text-ecru-900 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-accent-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 5a1 1 0 011-1h14a1 1 0 011 1v2a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM4 13a1 1 0 011-1h6a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1v-6zM16 13a1 1 0 011-1h2a1 1 0 011 1v6a1 1 0 01-1 1h-2a1 1 0 01-1-1v-6z" />
+            </svg>
+            <span id="layout-toggle-text">均等グリッド表示</span>
+          </button>
+
+          <!-- チャット開閉ボタン -->
+          <button onclick="toggleChatSidebar()" class="relative px-3.5 py-1.5 rounded-full glass-btn text-xs font-semibold text-ecru-900 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-ecru-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+            <span>P2Pチャット</span>
+            <span id="unread-chat-dot" class="hidden w-2 h-2 rounded-full bg-accent-500"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ビデオステージ & チャットサイドバー -->
+      <div class="flex-1 flex flex-col lg:flex-row gap-4 min-h-[55vh]">
+        
+        <!-- メインビデオステージ (スポットライト / グリッド対応) -->
+        <div id="video-stage" class="flex-1 relative glass-panel rounded-[2rem] overflow-hidden p-3.5 flex flex-col lg:flex-row gap-3.5">
+          
+          <!-- 相手の映像コンテナ (デフォルト主役) -->
+          <div id="remote-video-wrapper" onclick="swapSpotlight('remote')" class="relative flex-1 bg-ecru-900 rounded-2xl overflow-hidden border border-white/60 shadow-inner flex items-center justify-center cursor-pointer group transition-all duration-300">
+            <video id="remote-video" autoplay playsinline class="w-full h-full object-contain"></video>
+            
+            <!-- 相手が映像オフ時のプレースホルダー -->
+            <div id="remote-no-video" class="absolute inset-0 flex flex-col items-center justify-center bg-ecru-900/95 pointer-events-none">
+              <div class="w-20 h-20 rounded-full bg-white/10 border border-white/20 flex items-center justify-center mb-3 text-ecru-200">
+                <svg class="w-10 h-10" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-ecru-100">相手の画面共有・カメラを待機中</p>
+            </div>
+
+            <!-- 左下ラベル -->
+            <div class="absolute bottom-3 left-3 px-3.5 py-1 rounded-full bg-ecru-900/75 backdrop-blur-md border border-white/20 text-xs font-medium text-ecru-50 flex items-center gap-2">
+              <span>相手の画面 / カメラ</span>
+            </div>
+
+            <!-- フルスクリーン拡大ボタン -->
+            <button onclick="event.stopPropagation(); toggleFullscreen('remote-video-wrapper')" title="全画面表示" class="absolute top-3 right-3 p-2 rounded-xl bg-ecru-900/70 hover:bg-ecru-900 text-white border border-white/20 opacity-0 group-hover:opacity-100 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+              </svg>
+            </button>
+          </div>
+
+          <!-- 自分の映像コンテナ (PiPまたはサブパネル) -->
+          <div id="local-video-wrapper" onclick="swapSpotlight('local')" class="relative w-full h-44 lg:w-72 lg:h-44 lg:absolute lg:bottom-6 lg:right-6 z-20 bg-ecru-900 rounded-2xl overflow-hidden border-2 border-white/85 shadow-2xl flex items-center justify-center cursor-pointer group transition-all duration-300">
+            <video id="local-video" autoplay playsinline muted class="w-full h-full object-contain"></video>
+            
+            <div id="local-no-video" class="absolute inset-0 flex flex-col items-center justify-center bg-ecru-900 pointer-events-none">
+              <span class="text-xs font-medium text-ecru-200">自分 (映像オフ)</span>
+            </div>
+
+            <div class="absolute bottom-2 left-2 px-2.5 py-0.5 rounded-full bg-ecru-900/75 backdrop-blur-md border border-white/15 text-[11px] font-medium text-ecru-50 flex items-center gap-1.5">
+              <span id="local-stream-type-dot" class="w-1.5 h-1.5 rounded-full bg-ecru-300"></span>
+              <span id="local-stream-type-label">自分</span>
+            </div>
+
+            <!-- フルスクリーン拡大ボタン -->
+            <button onclick="event.stopPropagation(); toggleFullscreen('local-video-wrapper')" title="全画面表示" class="absolute top-2 right-2 p-1.5 rounded-lg bg-ecru-900/70 hover:bg-ecru-900 text-white border border-white/20 opacity-0 group-hover:opacity-100 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- P2Pデータチャネル チャットパネル -->
+        <aside id="chat-sidebar" class="hidden w-full lg:w-80 glass-panel rounded-[2rem] flex flex-col overflow-hidden shrink-0 h-80 lg:h-auto">
+          <div class="px-4 py-3.5 border-b border-ecru-300/60 flex items-center justify-between">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-ecru-800">P2P ダイレクトチャット</h3>
+            <button onclick="toggleChatSidebar()" class="text-ecru-700 hover:text-ecru-900 text-xs font-semibold">閉じる</button>
+          </div>
+          <div id="chat-messages" class="flex-1 p-4 overflow-y-auto space-y-3 text-xs">
+            <div class="text-center text-ecru-700 py-2 bg-white/40 rounded-xl px-3">
+              WebRTC DataChannel 経由でメッセージやURLを直接送信できます
+            </div>
+          </div>
+          <form onsubmit="sendChatMessage(event)" class="p-3 border-t border-ecru-300/60 flex gap-2 bg-white/30">
+            <input id="chat-input" type="text" placeholder="メッセージを入力..." class="flex-1 bg-white/85 border border-ecru-300 rounded-xl px-3 py-2 text-xs text-ecru-900 placeholder-ecru-400 focus:outline-none focus:border-accent-500" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-accent-500 hover:bg-accent-600 text-white text-xs font-bold transition shadow-sm">
+              送信
+            </button>
+          </form>
+        </aside>
+      </div>
+
+      <!-- 下部コントロールドック (ガラス調の操作バー) -->
+      <div class="glass-panel rounded-full p-2.5 sm:px-6 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
+        
+        <!-- マイクオン/オフ -->
+        <button id="ctrl-mic-btn" onclick="toggleMic()" class="flex items-center gap-2 px-4 py-3 rounded-full glass-btn text-ecru-900 text-xs sm:text-sm font-semibold active:scale-95">
+          <svg id="ctrl-mic-icon" class="w-5 h-5 text-accent-sage" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+          </svg>
+          <span id="ctrl-mic-label">マイクON</span>
+        </button>
+
+        <!-- 画面共有スタート / 切替 (最重要ボタン) -->
+        <button id="ctrl-screen-btn" onclick="toggleScreenShareInCall()" class="flex items-center gap-2 px-5 py-3 rounded-full bg-accent-500 hover:bg-accent-600 text-white text-xs sm:text-sm font-bold shadow-lg shadow-accent-500/25 transition active:scale-95">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+          <span id="ctrl-screen-label">画面を共有する</span>
+        </button>
+
+        <!-- カメラ切替 -->
+        <button id="ctrl-cam-btn" onclick="toggleCameraInCall()" class="flex items-center gap-2 px-4 py-3 rounded-full glass-btn text-ecru-900 text-xs sm:text-sm font-semibold active:scale-95">
+          <svg class="w-5 h-5 text-ecru-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          <span id="ctrl-cam-label">カメラ</span>
+        </button>
+
+        <!-- 通話終了 -->
+        <button onclick="endCall()" class="flex items-center gap-2 px-5 py-3 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-rose-600/20 transition active:scale-95 ml-auto sm:ml-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 8l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2M5 3a2 2 0 00-2 2v1c0 8.284 6.716 15 15 15h1a2 2 0 002-2v-3.28a1 1 0 00-.684-.948l-4.493-1.498a1 1 0 00-1.21.502l-1.13 2.257a11.042 11.042 0 01-5.516-5.517l2.257-1.128a1 1 0 00.502-1.21L9.228 3.683A1 1 0 008.279 3H5z" />
+          </svg>
+          <span>切断</span>
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- 着信モーダル (生成りガラス調) -->
+  <div id="incoming-call-modal" class="hidden fixed inset-0 z-50 bg-ecru-900/40 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-panel rounded-[2rem] max-w-sm w-full p-7 text-center shadow-2xl space-y-5">
+      <div class="relative mx-auto w-20 h-20 flex items-center justify-center">
+        <div class="absolute inset-0 rounded-full bg-accent-500/30 pulse-ring"></div>
+        <div class="relative w-16 h-16 rounded-full bg-accent-500 flex items-center justify-center text-white shadow-lg">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </div>
+      </div>
+      <div>
+        <h3 class="text-lg font-bold text-ecru-900">Voton Call の参加リクエスト</h3>
+        <p id="caller-id-display" class="text-xs font-mono font-bold text-accent-600 mt-1">ゲストID: ---</p>
+        <p class="text-xs text-ecru-700 mt-2">承認すると現在の画面共有・カメラ・音声で接続します</p>
+      </div>
+      <div class="grid grid-cols-2 gap-3 pt-1">
+        <button onclick="rejectIncomingCall()" class="py-3 px-4 rounded-2xl glass-btn text-ecru-800 font-semibold text-sm">
+          拒否
+        </button>
+        <button onclick="acceptIncomingCall()" class="py-3 px-4 rounded-2xl bg-accent-sage hover:opacity-95 text-white font-bold text-sm shadow-lg shadow-emerald-900/15 transition">
+          参加を承認
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ブランドロゴ演出: P2P -> (2がllになって右へ, PPの2つがCaになって左と中央へ) -> Voton Call
+    // =========================================================================
+    function playIntroMorphAnimation() {
+      const splash = document.getElementById('intro-splash');
+      const leftP = document.getElementById('morph-left-p');
+      const center2 = document.getElementById('morph-center-2');
+      const rightP = document.getElementById('morph-right-p');
+      const votonWord = document.getElementById('morph-voton');
+      const progressBar = document.getElementById('intro-progress-bar');
+      const caption = document.getElementById('intro-caption');
+      const badge = document.getElementById('intro-sub-badge');
+
+      // 初期状態: "P 2 P"
+      // Step 1: 真ん中の "2" が "ll" に変化
+      setTimeout(() => {
+        progressBar.style.width = '45%';
+        center2.style.transform = 'scaleY(0.1) rotateX(90deg)';
+        center2.style.opacity = '0';
+        setTimeout(() => {
+          center2.textContent = 'll';
+          center2.style.transform = 'scaleY(1) rotateX(0deg)';
+          center2.style.opacity = '1';
+        }, 240);
+      }, 600);
+
+      // Step 2: 両端の "P" と "P" が "C" と "a" に変わりつつ、
+      // "ll" が右へ、"a" が左へスライド交差して正しく "Call" の語順に組み上がる
+      setTimeout(() => {
+        progressBar.style.width = '78%';
+        caption.textContent = 'P2P → Call 空間を構築中...';
+
+        leftP.style.opacity = '0';
+        rightP.style.opacity = '0';
+
+        setTimeout(() => {
+          leftP.textContent = 'C';
+          rightP.textContent = 'a';
+          // 交差スライドで C -> a -> ll の並びに配置
+          center2.style.transform = 'translateX(0.62em)';
+          rightP.style.transform = 'translateX(-0.58em)';
+          leftP.style.opacity = '1';
+          rightP.style.opacity = '1';
+        }, 220);
+      }, 1300);
+
+      // Step 3: "Voton " が左からスライドインして "Voton Call" 完成
+      setTimeout(() => {
+        progressBar.style.width = '100%';
+        votonWord.style.maxWidth = '200px';
+        votonWord.style.opacity = '1';
+        votonWord.style.marginRight = '10px';
+        badge.textContent = 'Welcome to Voton Call';
+        caption.textContent = '準備完了 — つくるか参加するかを選択してください';
+      }, 2050);
+
+      // Step 4: スプラッシュをフェードアウト
+      setTimeout(() => {
+        splash.style.opacity = '0';
+        splash.style.pointerEvents = 'none';
+        setTimeout(() => {
+          splash.classList.add('hidden');
+        }, 700);
+      }, 3000);
+    }
+
+    // ヘッダーロゴをクリックした時にいつでも同じ P2P -> Call 演出を再生
+    let isHeaderMorphing = false;
+    function replayHeaderMorph() {
+      if (isHeaderMorphing) return;
+      isHeaderMorphing = true;
+
+      const voton = document.getElementById('hdr-voton');
+      const leftP = document.getElementById('hdr-left-p');
+      const center2 = document.getElementById('hdr-center-2');
+      const rightP = document.getElementById('hdr-right-p');
+
+      // 一旦 "P 2 P" の位置と文字に戻す (DOM上は C, a, ll の順なので translateX で P, 2, P の位置へ)
+      voton.style.maxWidth = '0px';
+      voton.style.opacity = '0';
+      voton.style.marginRight = '0px';
+      leftP.textContent = 'P';
+      center2.textContent = '2';
+      rightP.textContent = 'P';
+      rightP.style.transform = 'translateX(0.60em)';
+      center2.style.transform = 'translateX(-0.56em)';
+
+      // 2 -> ll
+      setTimeout(() => {
+        center2.style.opacity = '0';
+        setTimeout(() => {
+          center2.textContent = 'll';
+          center2.style.opacity = '1';
+        }, 160);
+      }, 420);
+
+      // PP -> Ca ＆ 交差スライドして "Call" へ戻る
+      setTimeout(() => {
+        leftP.style.opacity = '0';
+        rightP.style.opacity = '0';
+        setTimeout(() => {
+          leftP.textContent = 'C';
+          rightP.textContent = 'a';
+          rightP.style.transform = 'translateX(0px)';
+          center2.style.transform = 'translateX(0px)';
+          leftP.style.opacity = '1';
+          rightP.style.opacity = '1';
+        }, 160);
+      }, 900);
+
+      // Voton Call に戻る
+      setTimeout(() => {
+        voton.style.maxWidth = '90px';
+        voton.style.opacity = '1';
+        voton.style.marginRight = '5px';
+        isHeaderMorphing = false;
+      }, 1400);
+    }
+
+    // =========================================================================
+    // 画面遷移制御: 選択画面 <-> ルーム作成 <-> ルーム参加
+    // =========================================================================
+    function showChoiceView() {
+      stopQrCameraScanner();
+      document.getElementById('choice-view').classList.remove('hidden');
+      document.getElementById('create-view').classList.add('hidden');
+      document.getElementById('join-view').classList.add('hidden');
+      document.getElementById('back-to-choice-btn').classList.add('hidden');
+    }
+
+    function enterCreateRoomMode() {
+      stopQrCameraScanner();
+      document.getElementById('choice-view').classList.add('hidden');
+      document.getElementById('join-view').classList.add('hidden');
+      document.getElementById('create-view').classList.remove('hidden');
+      document.getElementById('back-to-choice-btn').classList.remove('hidden');
+      renderHostQrCode();
+    }
+
+    function enterJoinRoomMode(defaultTab = 'qr') {
+      document.getElementById('choice-view').classList.add('hidden');
+      document.getElementById('create-view').classList.add('hidden');
+      document.getElementById('join-view').classList.remove('hidden');
+      document.getElementById('back-to-choice-btn').classList.remove('hidden');
+      switchJoinTab(defaultTab);
+    }
+
+    function switchJoinTab(tab) {
+      const qrBtn = document.getElementById('tab-qr-btn');
+      const codeBtn = document.getElementById('tab-code-btn');
+      const qrPanel = document.getElementById('join-panel-qr');
+      const codePanel = document.getElementById('join-panel-code');
+
+      if (tab === 'qr') {
+        qrBtn.className = 'px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition';
+        codeBtn.className = 'px-4 py-2 rounded-xl text-xs font-semibold text-ecru-700 hover:text-ecru-900 transition';
+        qrPanel.classList.remove('hidden');
+        codePanel.classList.add('hidden');
+      } else {
+        stopQrCameraScanner();
+        codeBtn.className = 'px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition';
+        qrBtn.className = 'px-4 py-2 rounded-xl text-xs font-semibold text-ecru-700 hover:text-ecru-900 transition';
+        codePanel.classList.remove('hidden');
+        qrPanel.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // QRコード生成（ホスト側） & カメラ/画像読み取り（ゲスト側）
+    // =========================================================================
+    function renderHostQrCode() {
+      const box = document.getElementById('host-qrcode-box');
+      if (!box || !myPeerId) return;
+      box.innerHTML = '';
+      const inviteUrl = new URL(window.location.href);
+      inviteUrl.searchParams.set('room', myPeerId);
+
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(box, {
+          text: inviteUrl.toString(),
+          width: 104,
+          height: 104,
+          colorDark: '#24201A',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+
+    let qrCamStream = null;
+    let qrScanAnimFrame = null;
+
+    async function startQrCameraScanner() {
+      const video = document.getElementById('qr-scanner-video');
+      const placeholder = document.getElementById('qr-scanner-placeholder');
+      const overlay = document.getElementById('qr-scanner-overlay');
+      const stopBtn = document.getElementById('stop-qr-cam-btn');
+
+      try {
+        qrCamStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment' },
+          audio: false
+        });
+        video.srcObject = qrCamStream;
+        await video.play();
+
+        placeholder.classList.add('hidden');
+        video.classList.remove('hidden');
+        overlay.classList.remove('hidden');
+        stopBtn.classList.remove('hidden');
+
+        qrScanAnimFrame = requestAnimationFrame(tickQrScanner);
+      } catch (err) {
+        showToast('カメラを起動できませんでした。QR画像選択またはコード入力をご利用ください。', 'warn');
+      }
+    }
+
+    function stopQrCameraScanner() {
+      if (qrScanAnimFrame) {
+        cancelAnimationFrame(qrScanAnimFrame);
+        qrScanAnimFrame = null;
+      }
+      if (qrCamStream) {
+        qrCamStream.getTracks().forEach(t => t.stop());
+        qrCamStream = null;
+      }
+      const video = document.getElementById('qr-scanner-video');
+      const placeholder = document.getElementById('qr-scanner-placeholder');
+      const overlay = document.getElementById('qr-scanner-overlay');
+      const stopBtn = document.getElementById('stop-qr-cam-btn');
+
+      if (video) {
+        video.srcObject = null;
+        video.classList.add('hidden');
+      }
+      if (overlay) overlay.classList.add('hidden');
+      if (stopBtn) stopBtn.classList.add('hidden');
+      if (placeholder) placeholder.classList.remove('hidden');
+    }
+
+    function tickQrScanner() {
+      const video = document.getElementById('qr-scanner-video');
+      const canvas = document.getElementById('qr-scanner-canvas');
+      if (!qrCamStream || video.readyState !== video.HAVE_ENOUGH_DATA) {
+        qrScanAnimFrame = requestAnimationFrame(tickQrScanner);
+        return;
+      }
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      if (typeof jsQR !== 'undefined') {
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'dontInvert'
+        });
+        if (code && code.data) {
+          stopQrCameraScanner();
+          handleDecodedQrPayload(code.data);
+          return;
+        }
+      }
+      qrScanAnimFrame = requestAnimationFrame(tickQrScanner);
+    }
+
+    function decodeQrFromImageFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.getElementById('qr-scanner-canvas');
+          canvas.width = img.width;
+          canvas.height = img.height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+          if (typeof jsQR !== 'undefined') {
+            const code = jsQR(imageData.data, imageData.width, imageData.height);
+            if (code && code.data) {
+              handleDecodedQrPayload(code.data);
+            } else {
+              showToast('画像からQRコードを検出できませんでした', 'error');
+            }
+          }
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function handleDecodedQrPayload(rawData) {
+      const extracted = extractRoomIdOrUrl(rawData);
+      showToast(`QRコードを読み取りました: ${extracted}`, 'success');
+      switchJoinTab('code');
+      document.getElementById('remote-peer-id-input').value = extracted;
+      // そのまま自動接続を開始
+      initiateCall();
+    }
+
+    function extractRoomIdOrUrl(input) {
+      const trimmed = input.trim();
+      try {
+        if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+          const parsedUrl = new URL(trimmed);
+          const roomParam = parsedUrl.searchParams.get('room');
+          if (roomParam) return roomParam;
+        }
+      } catch (e) {}
+      return trimmed;
+    }
+
+    // =========================================================================
+    // グローバル状態管理 (ネイティブ RTCPeerConnection + BroadcastChannel)
+    // =========================================================================
+    let pc = null;
+    let dataChannel = null;
+    let myPeerId = '';
+    let remotePeerId = '';
+    let signalChannel = null;
+    let pendingIncomingOffer = null;
+    let isConnected = false;
+
+    let localStream = null;
+    let screenStream = null;
+    let cameraStream = null;
+    let micStream = null;
+
+    let isMicEnabled = false;
+    let isCameraEnabled = false;
+    let isScreenSharing = false;
+    let layoutMode = 'spotlight';
+    let focusedTarget = 'remote';
+    let callTimerInterval = null;
+    let callSeconds = 0;
+
+    const RTC_CONFIG = {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    };
+
+    // =========================================================================
+    // トースト通知 & クリップボードコピー
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = {
+        info: 'bg-[#FCFBF8]/92 border-ecru-300 text-ecru-900',
+        success: 'bg-emerald-50/95 border-emerald-300 text-emerald-950',
+        warn: 'bg-amber-50/95 border-amber-300 text-amber-950',
+        error: 'bg-rose-50/95 border-rose-300 text-rose-950',
+      };
+      toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl backdrop-blur-xl text-xs sm:text-sm font-semibold transition-all duration-300 transform translate-y-0 opacity-100 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    function copyTextFallback(text, successMsg) {
+      const tempInput = document.createElement('textarea');
+      tempInput.value = text;
+      tempInput.style.position = 'fixed';
+      tempInput.style.opacity = '0';
+      document.body.appendChild(tempInput);
+      tempInput.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg, 'success');
+      } catch (err) {
+        showToast('コピーに失敗しました。手動で選択してコピーしてください。', 'error');
+      }
+      document.body.removeChild(tempInput);
+    }
+
+    function copyMyId() {
+      const id = document.getElementById('my-peer-id-input').value;
+      if (id && id !== '生成中...') {
+        copyTextFallback(id, 'あなたのVoton Call IDをコピーしました！');
+      }
+    }
+
+    function copyInviteLink() {
+      const id = document.getElementById('my-peer-id-input').value;
+      if (!id || id === '生成中...') return;
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', id);
+      copyTextFallback(url.toString(), '招待URLをコピーしました！相手に送信してください。');
+    }
+
+    function generateRoomId() {
+      const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+      let result = 'voton-';
+      for (let i = 0; i < 6; i++) {
+        result += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return result;
+    }
+
+    // =========================================================================
+    // ネイティブ WebRTC & BroadcastChannel シグナリング初期化
+    // =========================================================================
+    function initSignaling() {
+      myPeerId = generateRoomId();
+      document.getElementById('my-peer-id-input').value = myPeerId;
+      updateConnectionStatus('ready', 'P2P待機中 (Voton Call)');
+
+      if ('BroadcastChannel' in window) {
+        signalChannel = new BroadcastChannel('voton_call_p2p_signaling_v1');
+        signalChannel.onmessage = async (event) => {
+          const msg = event.data;
+          if (!msg || msg.target !== myPeerId) return;
+
+          if (msg.type === 'offer') {
+            if (isConnected && !pc) return;
+            if (isConnected && pc) {
+              await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+              const answer = await pc.createAnswer();
+              await pc.setLocalDescription(answer);
+              sendSignal(msg.sender, {
+                type: 'answer',
+                sdp: pc.localDescription.toJSON()
+              });
+              return;
+            }
+            pendingIncomingOffer = msg;
+            remotePeerId = msg.sender;
+            document.getElementById('caller-id-display').textContent = `ゲストID: ${msg.sender}`;
+            document.getElementById('incoming-call-modal').classList.remove('hidden');
+          } else if (msg.type === 'answer' && pc) {
+            await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
+          } else if (msg.type === 'ice-candidate' && pc && msg.candidate) {
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
+            } catch (e) {
+              console.warn('ICE追加スキップ:', e);
+            }
+          } else if (msg.type === 'reject') {
+            showToast('ホストが参加リクエストを拒否しました', 'warn');
+            cleanupCallState();
+          } else if (msg.type === 'hangup') {
+            showToast('相手とのVoton Callが終了しました', 'info');
+            cleanupCallState();
+          }
+        };
+      }
+
+      // URLに ?room=xxx が含まれていたら自動的に「参加画面（コード入力タブ）」を開く
+      const params = new URLSearchParams(window.location.search);
+      const targetRoom = params.get('room');
+      if (targetRoom && targetRoom !== myPeerId) {
+        enterJoinRoomMode('code');
+        document.getElementById('remote-peer-id-input').value = targetRoom;
+        showToast(`招待リンクからルームID (${targetRoom}) をセットしました`, 'info');
+      }
+    }
+
+    function sendSignal(targetId, payload) {
+      if (signalChannel && targetId) {
+        signalChannel.postMessage({
+          ...payload,
+          sender: myPeerId,
+          target: targetId
+        });
+      }
+    }
+
+    function createPeerConnection(targetId, isCaller) {
+      if (pc) {
+        pc.close();
+      }
+      remotePeerId = targetId || 'direct-peer';
+      pc = new RTCPeerConnection(RTC_CONFIG);
+
+      if (localStream) {
+        localStream.getTracks().forEach(track => {
+          pc.addTrack(track, localStream);
+        });
+      }
+
+      const remoteMediaStream = new MediaStream();
+      pc.ontrack = (event) => {
+        if (event.streams && event.streams[0]) {
+          event.streams[0].getTracks().forEach(track => {
+            if (!remoteMediaStream.getTracks().includes(track)) {
+              remoteMediaStream.addTrack(track);
+            }
+          });
+        } else {
+          remoteMediaStream.addTrack(event.track);
+        }
+        attachRemoteStream(remoteMediaStream);
+      };
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate && remotePeerId && remotePeerId !== 'direct-peer') {
+          sendSignal(remotePeerId, {
+            type: 'ice-candidate',
+            candidate: event.candidate.toJSON()
+          });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        if (!pc) return;
+        const state = pc.connectionState;
+        if (state === 'connected') {
+          isConnected = true;
+          enterStudioView(remotePeerId);
+          replayHeaderMorph();
+          showToast('Voton Call ダイレクト接続が確立しました！', 'success');
+        } else if (state === 'disconnected' || state === 'failed' || state === 'closed') {
+          if (isConnected) {
+            showToast('P2P接続が切断されました', 'info');
+            cleanupCallState();
+          }
+        }
+      };
+
+      if (isCaller) {
+        const dc = pc.createDataChannel('voton-chat', { ordered: true });
+        setupDataChannel(dc);
+      } else {
+        pc.ondatachannel = (event) => {
+          setupDataChannel(event.channel);
+        };
+      }
+
+      return pc;
+    }
+
+    function updateConnectionStatus(state, text) {
+      const dot = document.getElementById('status-dot');
+      const label = document.getElementById('status-text');
+      label.textContent = text;
+      dot.className = 'w-2 h-2 rounded-full ';
+      if (state === 'ready') dot.className += 'bg-accent-sage';
+      else if (state === 'connected') dot.className += 'bg-accent-500 animate-pulse';
+      else if (state === 'warn') dot.className += 'bg-amber-500';
+      else dot.className += 'bg-rose-500';
+    }
+
+    // =========================================================================
+    // 画質制約 & メディア取得・統合ストリーム構築
+    // =========================================================================
+    function getScreenConstraints() {
+      const preset = document.getElementById('quality-select').value;
+      if (preset === '1080p60') {
+        return {
+          video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 60, max: 60 } },
+          audio: true
+        };
+      } else if (preset === '720p30') {
+        return {
+          video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
+          audio: true
+        };
+      }
+      return {
+        video: { width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30, max: 30 } },
+        audio: true
+      };
+    }
+
+    async function ensureMicrophone() {
+      if (micStream && micStream.getAudioTracks().length > 0 && micStream.getAudioTracks()[0].readyState === 'live') {
+        return micStream;
+      }
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: false
+        });
+        isMicEnabled = true;
+        updateMediaBadges();
+        return micStream;
+      } catch (err) {
+        isMicEnabled = false;
+        updateMediaBadges();
+        return null;
+      }
+    }
+
+    function rebuildLocalStream() {
+      const tracks = [];
+      if (micStream) {
+        micStream.getAudioTracks().forEach(t => {
+          t.enabled = isMicEnabled;
+          tracks.push(t);
+        });
+      }
+      if (screenStream && isScreenSharing) {
+        screenStream.getAudioTracks().forEach(t => tracks.push(t));
+      }
+
+      if (screenStream && isScreenSharing && screenStream.getVideoTracks().length > 0) {
+        tracks.push(screenStream.getVideoTracks()[0]);
+      } else if (cameraStream && isCameraEnabled && cameraStream.getVideoTracks().length > 0) {
+        tracks.push(cameraStream.getVideoTracks()[0]);
+      }
+
+      localStream = new MediaStream(tracks);
+      updateLocalVideoElements();
+      return localStream;
+    }
+
+    function updateLocalVideoElements() {
+      const lobbyVid = document.getElementById('lobby-preview-video');
+      const lobbyPlaceholder = document.getElementById('lobby-placeholder');
+      const lobbyBadge = document.getElementById('lobby-source-badge');
+      const lobbySourceText = document.getElementById('lobby-source-text');
+
+      const studioVid = document.getElementById('local-video');
+      const studioNoVid = document.getElementById('local-no-video');
+      const studioDot = document.getElementById('local-stream-type-dot');
+      const studioLabel = document.getElementById('local-stream-type-label');
+
+      const hasVideo = localStream && localStream.getVideoTracks().length > 0;
+
+      if (hasVideo) {
+        lobbyVid.srcObject = localStream;
+        lobbyVid.classList.remove('hidden');
+        lobbyPlaceholder.classList.add('hidden');
+        lobbyBadge.classList.remove('hidden');
+
+        studioVid.srcObject = localStream;
+        studioNoVid.classList.add('hidden');
+
+        if (isScreenSharing) {
+          lobbyVid.classList.remove('mirror-video');
+          studioVid.classList.remove('mirror-video');
+          lobbySourceText.textContent = '画面共有スタンバイ中';
+          studioLabel.textContent = 'あなたの画面共有';
+          studioDot.className = 'w-1.5 h-1.5 rounded-full bg-accent-500 animate-pulse';
+        } else {
+          lobbyVid.classList.add('mirror-video');
+          studioVid.classList.add('mirror-video');
+          lobbySourceText.textContent = 'カメラ映像スタンバイ中';
+          studioLabel.textContent = 'あなたのカメラ';
+          studioDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-400';
+        }
+      } else {
+        lobbyVid.srcObject = null;
+        lobbyVid.classList.add('hidden');
+        lobbyPlaceholder.classList.remove('hidden');
+        lobbyBadge.classList.add('hidden');
+
+        studioVid.srcObject = null;
+        studioNoVid.classList.remove('hidden');
+        studioLabel.textContent = '自分 (音声のみ)';
+        studioDot.className = 'w-1.5 h-1.5 rounded-full bg-ecru-300';
+      }
+    }
+
+    async function prepareScreenShare() {
+      try {
+        if (screenStream) {
+          screenStream.getTracks().forEach(t => t.stop());
+        }
+        screenStream = await navigator.mediaDevices.getDisplayMedia(getScreenConstraints());
+        isScreenSharing = true;
+        isCameraEnabled = false;
+
+        const videoTrack = screenStream.getVideoTracks()[0];
+        if (videoTrack) {
+          videoTrack.onended = () => {
+            handleScreenShareEnded();
+          };
+        }
+
+        await ensureMicrophone();
+        rebuildLocalStream();
+        updateMediaBadges();
+        showToast('画面共有をセットしました！接続するとそのまま相手に映ります。', 'success');
+      } catch (err) {
+        if (err.name !== 'NotAllowedError') {
+          showToast('画面共有の取得に失敗しました。ブラウザ権限を確認してください。', 'error');
+        }
+      }
+    }
+
+    async function prepareCamera() {
+      try {
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(t => t.stop());
+        }
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        isCameraEnabled = true;
+        isScreenSharing = false;
+
+        await ensureMicrophone();
+        rebuildLocalStream();
+        updateMediaBadges();
+        showToast('カメラ映像をセットしました', 'success');
+      } catch (err) {
+        showToast('カメラにアクセスできませんでした', 'error');
+      }
+    }
+
+    async function toggleLobbyMic() {
+      if (!micStream) {
+        const stream = await ensureMicrophone();
+        if (stream) {
+          rebuildLocalStream();
+          showToast('マイクを有効化しました', 'success');
+        } else {
+          showToast('マイクデバイスが見つからないか許可されませんでした', 'warn');
+        }
+        return;
+      }
+      isMicEnabled = !isMicEnabled;
+      micStream.getAudioTracks().forEach(t => { t.enabled = isMicEnabled; });
+      updateMediaBadges();
+    }
+
+    // =========================================================================
+    // 通話の発信・参加リクエスト承認・手動SDPコード交換
+    // =========================================================================
+    async function prepareDefaultStreamIfEmpty() {
+      if (!localStream || localStream.getTracks().length === 0) {
+        await ensureMicrophone();
+        rebuildLocalStream();
+      }
+      if (!localStream) {
+        localStream = new MediaStream();
+      }
+    }
+
+    async function initiateCall() {
+      const rawInput = document.getElementById('remote-peer-id-input').value.trim();
+      const targetId = extractRoomIdOrUrl(rawInput);
+
+      if (!targetId) {
+        showToast('参加先のルームIDまたは招待URLを入力してください。', 'warn');
+        document.getElementById('remote-peer-id-input').focus();
+        return;
+      }
+      if (targetId === myPeerId) {
+        showToast('自分自身のIDには接続できません。ホスト側のIDを入力してください。', 'warn');
+        return;
+      }
+
+      await prepareDefaultStreamIfEmpty();
+      updateConnectionStatus('warn', `${targetId} に参加リクエスト中...`);
+      showToast(`${targetId} へ接続リクエストを送信しました...`, 'info');
+
+      createPeerConnection(targetId, true);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+
+      sendSignal(targetId, {
+        type: 'offer',
+        sdp: pc.localDescription.toJSON()
+      });
+    }
+
+    async function acceptIncomingCall() {
+      document.getElementById('incoming-call-modal').classList.add('hidden');
+      if (!pendingIncomingOffer) return;
+
+      const offerData = pendingIncomingOffer;
+      pendingIncomingOffer = null;
+
+      await prepareDefaultStreamIfEmpty();
+      createPeerConnection(offerData.sender, false);
+
+      await pc.setRemoteDescription(new RTCSessionDescription(offerData.sdp));
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+
+      sendSignal(offerData.sender, {
+        type: 'answer',
+        sdp: pc.localDescription.toJSON()
+      });
+
+      enterStudioView(offerData.sender);
+      replayHeaderMorph();
+    }
+
+    function rejectIncomingCall() {
+      document.getElementById('incoming-call-modal').classList.add('hidden');
+      if (pendingIncomingOffer) {
+        sendSignal(pendingIncomingOffer.sender, { type: 'reject' });
+        pendingIncomingOffer = null;
+      }
+      showToast('参加リクエストを拒否しました', 'info');
+    }
+
+    // 手動SDP交換 (ホスト側とゲスト側それぞれの画面に統合)
+    function waitForIceGatheringComplete(peerConn) {
+      return new Promise((resolve) => {
+        if (peerConn.iceGatheringState === 'complete') {
+          resolve();
+          return;
+        }
+        const checkState = () => {
+          if (peerConn.iceGatheringState === 'complete') {
+            peerConn.removeEventListener('icegatheringstatechange', checkState);
+            resolve();
+          }
+        };
+        peerConn.addEventListener('icegatheringstatechange', checkState);
+        setTimeout(resolve, 2500);
+      });
+    }
+
+    async function createManualOffer() {
+      await prepareDefaultStreamIfEmpty();
+      createPeerConnection('direct-peer', true);
+      const offer = await pc.createOffer();
+      await pc.setLocalDescription(offer);
+      await waitForIceGatheringComplete(pc);
+
+      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
+      document.getElementById('host-sdp-area').classList.remove('hidden');
+      document.getElementById('host-offer-output').value = encoded;
+      showToast('招待コードを発行しました！コピーしてゲストに送ってください。', 'success');
+    }
+
+    function copyHostOfferCode() {
+      const val = document.getElementById('host-offer-output').value;
+      if (val) copyTextFallback(val, '招待コードをコピーしました！');
+    }
+
+    async function applyHostAnswerCode() {
+      const raw = document.getElementById('host-answer-input').value.trim();
+      if (!raw || !pc) {
+        showToast('ゲストから返ってきた応答コードを貼り付けてください。', 'warn');
+        return;
+      }
+      try {
+        const desc = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        await pc.setRemoteDescription(new RTCSessionDescription(desc));
+        enterStudioView('直接P2P接続');
+        replayHeaderMorph();
+        showToast('Voton Call P2P接続を確立しました！', 'success');
+      } catch (err) {
+        showToast('応答コードの形式が正しくありません。', 'error');
+      }
+    }
+
+    async function processGuestOfferCode() {
+      const raw = document.getElementById('guest-offer-input').value.trim();
+      if (!raw) {
+        showToast('ホストから送られた招待コードを貼り付けてください。', 'warn');
+        return;
+      }
+      try {
+        const desc = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        if (desc.type !== 'offer') {
+          showToast('招待コード(Offer)の形式ではありません。', 'error');
+          return;
+        }
+        await prepareDefaultStreamIfEmpty();
+        createPeerConnection('direct-peer', false);
+        await pc.setRemoteDescription(new RTCSessionDescription(desc));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        await waitForIceGatheringComplete(pc);
+
+        const encodedAnswer = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
+        document.getElementById('guest-answer-box').classList.remove('hidden');
+        document.getElementById('guest-answer-output').value = encodedAnswer;
+        showToast('応答コードを生成しました！コピーしてホストに送り返してください。', 'success');
+      } catch (err) {
+        showToast('コードの読み取りに失敗しました。全文がコピーされているか確認してください。', 'error');
+      }
+    }
+
+    function copyGuestAnswerCode() {
+      const val = document.getElementById('guest-answer-output').value;
+      if (val) copyTextFallback(val, '応答コードをコピーしました！ホストへ送信してください。');
+    }
+
+    function attachRemoteStream(remoteStream) {
+      const remoteVideo = document.getElementById('remote-video');
+      const noVideoEl = document.getElementById('remote-no-video');
+
+      remoteVideo.srcObject = remoteStream;
+      remoteVideo.play().catch(() => {});
+
+      const checkRemoteVideoTracks = () => {
+        const vTracks = remoteStream.getVideoTracks();
+        if (vTracks.length > 0 && vTracks[0].readyState === 'live') {
+          noVideoEl.classList.add('hidden');
+        } else {
+          noVideoEl.classList.remove('hidden');
+        }
+      };
+
+      checkRemoteVideoTracks();
+      remoteStream.onaddtrack = checkRemoteVideoTracks;
+      remoteStream.onremovetrack = checkRemoteVideoTracks;
+      remoteStream.getVideoTracks().forEach(track => {
+        track.onmute = () => noVideoEl.classList.remove('hidden');
+        track.onunmute = () => noVideoEl.classList.add('hidden');
+        track.onended = () => noVideoEl.classList.remove('hidden');
+      });
+    }
+
+    // =========================================================================
+    // 通話中のシームレスなトラック切替 (RTCRtpSender.replaceTrack)
+    // =========================================================================
+    async function replaceOutgoingVideoTrack(newVideoTrack) {
+      if (!pc) return;
+      const senders = pc.getSenders();
+      const videoSender = senders.find(s => s.track && s.track.kind === 'video');
+
+      if (videoSender) {
+        await videoSender.replaceTrack(newVideoTrack || null);
+      } else if (newVideoTrack && localStream) {
+        pc.addTrack(newVideoTrack, localStream);
+        if (remotePeerId && remotePeerId !== 'direct-peer') {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          sendSignal(remotePeerId, {
+            type: 'offer',
+            sdp: pc.localDescription.toJSON()
+          });
+        }
+      }
+    }
+
+    async function toggleScreenShareInCall() {
+      if (isScreenSharing) {
+        if (screenStream) {
+          screenStream.getTracks().forEach(t => t.stop());
+          screenStream = null;
+        }
+        isScreenSharing = false;
+        const fallbackTrack = (isCameraEnabled && cameraStream) ? cameraStream.getVideoTracks()[0] : null;
+        await replaceOutgoingVideoTrack(fallbackTrack);
+        rebuildLocalStream();
+        updateMediaBadges();
+        notifyPeerStatus('画面共有を終了しました');
+        showToast('画面共有を停止しました', 'info');
+        return;
+      }
+
+      try {
+        const newScreen = await navigator.mediaDevices.getDisplayMedia(getScreenConstraints());
+        if (screenStream) {
+          screenStream.getTracks().forEach(t => t.stop());
+        }
+        screenStream = newScreen;
+        isScreenSharing = true;
+
+        const screenVideoTrack = screenStream.getVideoTracks()[0];
+        if (screenVideoTrack) {
+          screenVideoTrack.onended = () => {
+            handleScreenShareEnded();
+          };
+          await replaceOutgoingVideoTrack(screenVideoTrack);
+        }
+
+        rebuildLocalStream();
+        updateMediaBadges();
+        notifyPeerStatus('画面共有を開始しました');
+        showToast('画面共有を開始しました！', 'success');
+      } catch (err) {
+        if (err.name !== 'NotAllowedError') {
+          showToast('画面共有を開始できませんでした', 'error');
+        }
+      }
+    }
+
+    async function handleScreenShareEnded() {
+      if (!isScreenSharing) return;
+      isScreenSharing = false;
+      screenStream = null;
+      const fallbackTrack = (isCameraEnabled && cameraStream) ? cameraStream.getVideoTracks()[0] : null;
+      await replaceOutgoingVideoTrack(fallbackTrack);
+      rebuildLocalStream();
+      updateMediaBadges();
+      notifyPeerStatus('画面共有を終了しました');
+      showToast('画面共有が終了しました', 'info');
+    }
+
+    async function toggleCameraInCall() {
+      if (isCameraEnabled) {
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(t => t.stop());
+          cameraStream = null;
+        }
+        isCameraEnabled = false;
+        if (!isScreenSharing) {
+          await replaceOutgoingVideoTrack(null);
+        }
+        rebuildLocalStream();
+        updateMediaBadges();
+        showToast('カメラをオフにしました', 'info');
+        return;
+      }
+
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        isCameraEnabled = true;
+
+        if (!isScreenSharing) {
+          await replaceOutgoingVideoTrack(cameraStream.getVideoTracks()[0]);
+        }
+        rebuildLocalStream();
+        updateMediaBadges();
+        showToast('カメラをオンにしました', 'success');
+      } catch (err) {
+        showToast('カメラを起動できませんでした', 'error');
+      }
+    }
+
+    async function toggleMic() {
+      if (!micStream || micStream.getAudioTracks().length === 0) {
+        await ensureMicrophone();
+        if (micStream && pc) {
+          const audioTrack = micStream.getAudioTracks()[0];
+          const audioSender = pc.getSenders().find(s => s.track && s.track.kind === 'audio');
+          if (audioSender) {
+            await audioSender.replaceTrack(audioTrack);
+          }
+        }
+        rebuildLocalStream();
+        return;
+      }
+
+      isMicEnabled = !isMicEnabled;
+      micStream.getAudioTracks().forEach(t => {
+        t.enabled = isMicEnabled;
+      });
+      updateMediaBadges();
+      showToast(isMicEnabled ? 'マイクのミュートを解除しました' : 'マイクをミュートしました', 'info');
+    }
+
+    // =========================================================================
+    // スタジオ画面・レイアウト制御
+    // =========================================================================
+    function enterStudioView(peerLabel) {
+      isConnected = true;
+      stopQrCameraScanner();
+      document.getElementById('choice-view').classList.add('hidden');
+      document.getElementById('create-view').classList.add('hidden');
+      document.getElementById('join-view').classList.add('hidden');
+      document.getElementById('back-to-choice-btn').classList.add('hidden');
+      document.getElementById('studio-view').classList.remove('hidden');
+      document.getElementById('connected-peer-label').textContent = `接続先: ${peerLabel}`;
+      updateConnectionStatus('connected', 'Voton Call 接続中');
+      updateLocalVideoElements();
+      updateMediaBadges();
+      startCallTimer();
+    }
+
+    function endCall() {
+      if (remotePeerId && remotePeerId !== 'direct-peer') {
+        sendSignal(remotePeerId, { type: 'hangup' });
+      }
+      cleanupCallState();
+      showToast('Voton Call を切断しました', 'info');
+    }
+
+    function cleanupCallState() {
+      isConnected = false;
+      if (dataChannel) {
+        dataChannel.close();
+        dataChannel = null;
+      }
+      if (pc) {
+        pc.close();
+        pc = null;
+      }
+      remotePeerId = '';
+      stopCallTimer();
+
+      document.getElementById('remote-video').srcObject = null;
+      document.getElementById('studio-view').classList.add('hidden');
+      showChoiceView();
+      updateConnectionStatus('ready', 'P2P待機中 (Voton Call)');
+    }
+
+    function startCallTimer() {
+      stopCallTimer();
+      callSeconds = 0;
+      const timerEl = document.getElementById('call-timer');
+      timerEl.textContent = '00:00';
+      callTimerInterval = setInterval(() => {
+        callSeconds++;
+        const mins = String(Math.floor(callSeconds / 60)).padStart(2, '0');
+        const secs = String(callSeconds % 60).padStart(2, '0');
+        timerEl.textContent = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function stopCallTimer() {
+      if (callTimerInterval) {
+        clearInterval(callTimerInterval);
+        callTimerInterval = null;
+      }
+    }
+
+    function toggleLayoutMode() {
+      const remoteWrap = document.getElementById('remote-video-wrapper');
+      const localWrap = document.getElementById('local-video-wrapper');
+      const btnText = document.getElementById('layout-toggle-text');
+
+      if (layoutMode === 'spotlight') {
+        layoutMode = 'grid';
+        btnText.textContent = 'スポットライト表示';
+
+        remoteWrap.className = 'relative flex-1 bg-ecru-900 rounded-2xl overflow-hidden border border-white/60 shadow-inner flex items-center justify-center cursor-pointer group transition-all duration-300';
+        localWrap.className = 'relative flex-1 bg-ecru-900 rounded-2xl overflow-hidden border border-white/60 shadow-inner flex items-center justify-center cursor-pointer group transition-all duration-300';
+      } else {
+        layoutMode = 'spotlight';
+        btnText.textContent = '均等グリッド表示';
+        applySpotlightClasses();
+      }
+    }
+
+    function swapSpotlight(target) {
+      if (layoutMode !== 'spotlight') return;
+      if (focusedTarget === target) return;
+      focusedTarget = target;
+      applySpotlightClasses();
+    }
+
+    function applySpotlightClasses() {
+      const remoteWrap = document.getElementById('remote-video-wrapper');
+      const localWrap = document.getElementById('local-video-wrapper');
+
+      const mainClass = 'relative flex-1 bg-ecru-900 rounded-2xl overflow-hidden border border-white/60 shadow-inner flex items-center justify-center cursor-pointer group transition-all duration-300';
+      const pipClass = 'relative w-full h-44 lg:w-72 lg:h-44 lg:absolute lg:bottom-6 lg:right-6 z-20 bg-ecru-900 rounded-2xl overflow-hidden border-2 border-white/85 shadow-2xl flex items-center justify-center cursor-pointer group transition-all duration-300';
+
+      if (focusedTarget === 'remote') {
+        remoteWrap.className = mainClass;
+        localWrap.className = pipClass;
+      } else {
+        localWrap.className = mainClass;
+        remoteWrap.className = pipClass;
+      }
+    }
+
+    function toggleFullscreen(elementId) {
+      const el = document.getElementById(elementId);
+      if (!document.fullscreenElement) {
+        el.requestFullscreen().catch(() => {
+          showToast('フルスクリーン表示がブロックされました', 'warn');
+        });
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    // =========================================================================
+    // UIバッジ状態同期
+    // =========================================================================
+    function updateMediaBadges() {
+      const lobbyMicText = document.getElementById('lobby-mic-text');
+      const lobbyMicIcon = document.getElementById('lobby-mic-icon');
+      const joinMicStatus = document.getElementById('join-mic-status');
+      const joinCamStatus = document.getElementById('join-cam-status');
+
+      if (isMicEnabled) {
+        lobbyMicText.textContent = 'マイク: ON';
+        lobbyMicIcon.classList.remove('text-ecru-400');
+        lobbyMicIcon.classList.add('text-accent-sage');
+        if (joinMicStatus) joinMicStatus.textContent = 'マイク: ON';
+      } else {
+        lobbyMicText.textContent = 'マイク: OFF';
+        lobbyMicIcon.classList.remove('text-accent-sage');
+        lobbyMicIcon.classList.add('text-ecru-400');
+        if (joinMicStatus) joinMicStatus.textContent = 'マイク: OFF';
+      }
+
+      if (joinCamStatus) {
+        joinCamStatus.textContent = isCameraEnabled ? 'カメラ: ON' : 'カメラ: オフ';
+      }
+
+      const ctrlMicBtn = document.getElementById('ctrl-mic-btn');
+      const ctrlMicLabel = document.getElementById('ctrl-mic-label');
+      if (isMicEnabled) {
+        ctrlMicBtn.classList.remove('bg-rose-100/90', 'border-rose-300', 'text-rose-900');
+        ctrlMicBtn.classList.add('glass-btn', 'text-ecru-900');
+        ctrlMicLabel.textContent = 'マイクON';
+      } else {
+        ctrlMicBtn.classList.remove('glass-btn', 'text-ecru-900');
+        ctrlMicBtn.classList.add('bg-rose-100/90', 'border-rose-300', 'text-rose-900');
+        ctrlMicLabel.textContent = 'ミュート中';
+      }
+
+      const ctrlScreenBtn = document.getElementById('ctrl-screen-btn');
+      const ctrlScreenLabel = document.getElementById('ctrl-screen-label');
+      if (isScreenSharing) {
+        ctrlScreenBtn.classList.remove('bg-accent-500', 'hover:bg-accent-600');
+        ctrlScreenBtn.classList.add('bg-accent-sage', 'hover:opacity-95');
+        ctrlScreenLabel.textContent = '画面共有中 (停止)';
+      } else {
+        ctrlScreenBtn.classList.remove('bg-accent-sage', 'hover:opacity-95');
+        ctrlScreenBtn.classList.add('bg-accent-500', 'hover:bg-accent-600');
+        ctrlScreenLabel.textContent = '画面を共有する';
+      }
+
+      const ctrlCamBtn = document.getElementById('ctrl-cam-btn');
+      const ctrlCamLabel = document.getElementById('ctrl-cam-label');
+      if (isCameraEnabled) {
+        ctrlCamBtn.classList.add('border-accent-500', 'text-accent-600');
+        ctrlCamLabel.textContent = 'カメラON';
+      } else {
+        ctrlCamBtn.classList.remove('border-accent-500', 'text-accent-600');
+        ctrlCamLabel.textContent = 'カメラ';
+      }
+    }
+
+    // =========================================================================
+    // WebRTC DataChannel テキストチャット
+    // =========================================================================
+    function setupDataChannel(channel) {
+      dataChannel = channel;
+      channel.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data && data.type === 'chat') {
+            appendChatMessage(data.text, false);
+            const sidebar = document.getElementById('chat-sidebar');
+            if (sidebar.classList.contains('hidden')) {
+              document.getElementById('unread-chat-dot').classList.remove('hidden');
+            }
+          } else if (data && data.type === 'status') {
+            showToast(`相手: ${data.text}`, 'info');
+          }
+        } catch (e) {
+          console.warn('DataChannel parse error:', e);
+        }
+      };
+    }
+
+    function notifyPeerStatus(text) {
+      if (dataChannel && dataChannel.readyState === 'open') {
+        dataChannel.send(JSON.stringify({ type: 'status', text }));
+      }
+    }
+
+    function sendChatMessage(e) {
+      e.preventDefault();
+      const input = document.getElementById('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      if (dataChannel && dataChannel.readyState === 'open') {
+        dataChannel.send(JSON.stringify({ type: 'chat', text }));
+        appendChatMessage(text, true);
+        input.value = '';
+      } else {
+        showToast('相手と接続中のときのみチャットを送信できます', 'warn');
+      }
+    }
+
+    function appendChatMessage(text, isMine) {
+      const container = document.getElementById('chat-messages');
+      const wrapper = document.createElement('div');
+      wrapper.className = `flex flex-col ${isMine ? 'items-end' : 'items-start'}`;
+
+      const bubble = document.createElement('div');
+      bubble.className = `max-w-[85%] px-3.5 py-2 rounded-2xl break-words leading-relaxed shadow-sm ${
+        isMine
+          ? 'bg-accent-500 text-white rounded-br-sm'
+          : 'bg-white/85 border border-ecru-300 text-ecru-900 rounded-bl-sm'
+      }`;
+      bubble.textContent = text;
+
+      wrapper.appendChild(bubble);
+      container.appendChild(wrapper);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function toggleChatSidebar() {
+      const sidebar = document.getElementById('chat-sidebar');
+      sidebar.classList.toggle('hidden');
+      if (!sidebar.classList.contains('hidden')) {
+        document.getElementById('unread-chat-dot').classList.add('hidden');
+      }
+    }
+
+    // ページ読み込み時に演出とサーバーレスWebRTCシグナリングを起動
+    window.addEventListener('load', () => {
+      playIntroMorphAnimation();
+      initSignaling();
+    });
+  </script>
+</body>
+</html>
