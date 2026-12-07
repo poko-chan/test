@@ -1011,10 +1011,9 @@
       }
 
       try {
-        // /call と /call/ のどちらで開かれても確実に制御できるようスコープ指定で登録
+        // ブラウザのデフォルトスコープ（/call/ または ./）で安全に登録
         const swUrl = window.location.pathname.startsWith('/call') ? '/call/sw.js' : './sw.js';
-        const swScope = window.location.pathname.startsWith('/call') ? '/call' : './';
-        await navigator.serviceWorker.register(swUrl, { scope: swScope });
+        await navigator.serviceWorker.register(swUrl);
       } catch (e) {
         console.warn('ServiceWorker register skipped:', e);
       }
@@ -1087,9 +1086,12 @@
       ];
 
       try {
-        // Service Worker の有効化を確実に待つ
+        // Service Worker の有効化を最大1.5秒だけ待機（スコープ不一致等でハングするのを防止）
         if ('serviceWorker' in navigator) {
-          await navigator.serviceWorker.ready;
+          await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise((resolve) => setTimeout(resolve, 1500))
+          ]);
         }
 
         const cache = await caches.open(OFFLINE_CACHE_NAME);
