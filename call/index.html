@@ -9,6 +9,7 @@
   <!-- QRコード生成・読み取りライブラリ -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
   <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -527,34 +528,40 @@
       <div class="lg:col-span-6 flex flex-col gap-4">
         <div class="glass-panel rounded-[2rem] p-6 sm:p-7">
           <div class="flex items-center justify-between mb-1">
-            <h2 class="text-lg font-bold text-ecru-900">2. 相手を招待して接続</h2>
-            <span id="host-offer-status" class="text-[11px] text-accent-sage font-bold">軽量QR生成中...</span>
+            <h2 class="text-lg font-bold text-ecru-900">2. 専用QRリーダーで読み取って接続</h2>
+            <span id="host-offer-status" class="text-[11px] text-accent-sage font-bold">アニメーションQR準備中...</span>
           </div>
-          <p class="text-xs text-ecru-700 mb-4">別スマホ・別PCのカメラで下のQRコードを読み取ってください（タップで拡大）。</p>
+          <p class="text-xs text-ecru-700 mb-4">相手のスマホ・PCで <span class="font-bold text-ecru-900">kohki-test.vercel.app/call/</span> を開き、「専用QRリーダー」でこの画面をかざしてください。</p>
 
-          <!-- QRコード表示ボックス（大型＆圧縮データで粗いドットを実現） -->
+          <!-- アニメーションQRコード表示ボックス（分割表示で粗大ドットを実現） -->
           <div class="p-4 sm:p-5 rounded-2xl glass-subpanel flex flex-col sm:flex-row items-center gap-5 mb-4">
-            <div onclick="openQrZoomModal('host')" title="クリックでQRコードを全画面拡大" class="cursor-pointer group relative bg-white p-3 rounded-2xl shadow-md border border-ecru-200 shrink-0 flex items-center justify-center w-[210px] h-[210px]">
-              <div id="host-qrcode-box" class="w-full h-full flex items-center justify-center"></div>
-              <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-ecru-900/80 text-white text-[10px] font-bold opacity-85 group-hover:opacity-100">
-                🔍 拡大
-              </span>
+            <div class="flex flex-col items-center gap-2 shrink-0">
+              <div onclick="openQrZoomModal('host')" title="クリックでQRコードを全画面拡大" class="cursor-pointer group relative bg-white p-3 rounded-2xl shadow-md border border-ecru-200 flex items-center justify-center w-[215px] h-[215px]">
+                <div id="host-qrcode-box" class="w-full h-full flex items-center justify-center"></div>
+                <span id="host-qr-page-badge" class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-accent-500 text-white text-[10px] font-bold shadow">
+                  1 / 1
+                </span>
+                <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-ecru-900/80 text-white text-[10px] font-bold opacity-85 group-hover:opacity-100">
+                  🔍 拡大
+                </span>
+              </div>
+              <span class="text-[10px] font-semibold text-ecru-700">読み取りやすいよう自動切替表示中</span>
             </div>
 
             <div class="flex-1 text-center sm:text-left space-y-2.5">
               <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-accent-500/10 text-accent-600 text-[10px] font-bold">
-                高速スキャン軽量QR (圧縮SDP)
+                クラウド不要・完全オフライン対応QR
               </div>
-              <p class="text-xs font-bold text-ecru-900">1. このQRを相手の端末で読み取る</p>
+              <p class="text-xs font-bold text-ecru-900">1. 相手の専用QRリーダーで読み取る</p>
               <p class="text-[11px] text-ecru-700 leading-relaxed">
-                相手が読み取ると「応答QR」が出るので、下の緑ボタンで相手の画面を読み取って接続完了です！
+                相手が読み取り終えると「応答QR」が出るので、下の緑ボタンで相手の画面を読み取って接続完了です！
               </p>
               <div class="flex flex-col gap-2 pt-1">
                 <button onclick="openHostAnswerScanner()" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-accent-sage hover:opacity-95 text-white text-xs font-bold shadow-sm transition cursor-pointer">
                   <span>2. 相手の応答QRを読み取る</span>
                 </button>
                 <button onclick="copyHostOfferCode()" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl glass-btn text-ecru-900 text-[11px] font-bold transition cursor-pointer">
-                  <span>招待URL / コードをコピー</span>
+                  <span>招待コードをテキストコピー</span>
                 </button>
               </div>
             </div>
@@ -562,10 +569,16 @@
 
           <!-- ホスト側：相手の応答QRスキャン＆コード貼付エリア -->
           <div id="host-answer-panel" class="p-4 rounded-2xl glass-subpanel space-y-3">
-            <span class="block text-xs font-bold text-ecru-800">相手の応答を受け取って接続確定</span>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-ecru-800">相手の応答を受け取って接続確定</span>
+              <span id="host-scan-progress-text" class="text-[11px] font-bold text-accent-sage"></span>
+            </div>
 
-            <div id="host-qr-reader-wrap" class="hidden relative w-full max-w-[240px] mx-auto aspect-square bg-ecru-900 rounded-2xl overflow-hidden border border-white">
+            <div id="host-qr-reader-wrap" class="hidden relative w-full max-w-[260px] mx-auto aspect-square bg-ecru-900 rounded-2xl overflow-hidden border-2 border-accent-sage">
               <video id="host-qr-video" playsinline muted class="w-full h-full object-cover"></video>
+              <div id="host-scan-overlay-badge" class="absolute top-2 left-2 px-2.5 py-1 rounded-lg bg-black/75 text-white text-[11px] font-bold">
+                スキャン中...
+              </div>
               <button onclick="stopHostAnswerScanner()" class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">停止</button>
             </div>
 
@@ -610,57 +623,64 @@
             <button id="tab-qr-btn" onclick="switchJoinTab('qr')" class="px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition cursor-pointer">
               1. QR読み取り
             </button>
-            <button id="tab-code-btn" onclick="switchJoinTab('code')" class="px-4 py-2 rounded-xl text-xs font-semibold text-ecru-700 hover:text-ecru-900 transition cursor-pointer">
-              コード貼付
+            <button id="tab-code-btn" onclick="switchJoinTab('code')" class="px-4 py-2 rounded-xl text-xs font-bold text-ecru-700 hover:text-ecru-900 transition cursor-pointer">
+              2. コード入力
             </button>
           </div>
         </div>
 
-        <!-- ゲスト側：応答QRコード表示ボックス（大型＆粗大ドット） -->
+        <!-- ゲスト側：応答QRコード表示ボックス（分割アニメQRで粗大ドット） -->
         <div id="guest-answer-box" class="hidden p-5 rounded-3xl bg-white/90 border-2 border-accent-500/40 shadow-lg space-y-4 text-center">
           <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-500/12 text-accent-600 text-xs font-bold">
-            ✓ ホストの招待を読み取りました！
+            ✓ ホストの招待QRをすべて読み取りました！
           </div>
           <p class="text-xs sm:text-sm font-bold text-ecru-900">
             この「応答QRコード」をホスト側のカメラで見せてください
           </p>
-          <div class="flex justify-center">
-            <div onclick="openQrZoomModal('guest')" title="クリックでQRコードを拡大" class="cursor-pointer bg-white p-3 rounded-2xl border border-ecru-200 shadow-sm w-[210px] h-[210px] flex items-center justify-center relative">
+          <div class="flex flex-col items-center gap-1.5">
+            <div onclick="openQrZoomModal('guest')" title="クリックでQRコードを拡大" class="cursor-pointer bg-white p-3 rounded-2xl border border-ecru-200 shadow-sm w-[215px] h-[215px] flex items-center justify-center relative">
               <div id="guest-answer-qr" class="w-full h-full flex items-center justify-center"></div>
+              <span id="guest-qr-page-badge" class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-accent-sage text-white text-[10px] font-bold shadow">
+                1 / 1
+              </span>
             </div>
+            <span class="text-[10px] text-ecru-700 font-semibold">全パーツ自動切替表示中（かざすだけで読取完了）</span>
           </div>
-          <p class="text-[11px] text-ecru-700">ホストが読み取ると自動で通話・画面共有が始まります。</p>
           <div class="flex gap-2 max-w-md mx-auto">
             <input id="guest-answer-output" type="text" readonly class="flex-1 bg-ecru-50 border border-ecru-300 rounded-xl px-3 py-2 text-xs font-mono text-ecru-900" />
             <button onclick="copyGuestAnswerCode()" class="px-4 py-2 rounded-xl bg-accent-500 text-white text-xs font-bold shrink-0 cursor-pointer">応答コピー</button>
           </div>
         </div>
 
-        <!-- タブ1: QRコード読み取り -->
+        <!-- タブ1: 専用QRコード読み取り -->
         <div id="join-panel-qr" class="space-y-4">
           <div class="relative w-full max-w-sm mx-auto aspect-square bg-ecru-900 rounded-3xl overflow-hidden border-2 border-white/80 shadow-inner flex flex-col items-center justify-center">
             <video id="qr-scanner-video" playsinline muted class="w-full h-full object-cover hidden"></video>
             <canvas id="qr-scanner-canvas" class="hidden"></canvas>
 
-            <div id="qr-scanner-overlay" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
+            <div id="qr-scanner-overlay" class="hidden absolute inset-0 pointer-events-none flex flex-col items-center justify-between p-4">
+              <div id="guest-scan-progress-pill" class="px-3.5 py-1.5 rounded-full bg-black/80 text-white text-xs font-bold border border-white/20 shadow">
+                ホストのQR枠内に合わせてください
+              </div>
               <div class="w-56 h-56 border-2 border-accent-500 rounded-2xl relative shadow-[0_0_0_9999px_rgba(36,32,26,0.45)]">
                 <div class="w-full h-0.5 bg-accent-500 shadow-[0_0_8px_#C86D51] qr-scan-laser"></div>
               </div>
+              <div class="h-4"></div>
             </div>
 
             <div id="qr-scanner-placeholder" class="p-6 text-center space-y-4">
               <div class="w-16 h-16 mx-auto rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-ecru-200">
                 <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
                   <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
                 </svg>
               </div>
               <div>
-                <p class="text-sm font-bold text-ecru-50">ホストのQRコードを読み取る</p>
-                <p class="text-xs text-ecru-300 mt-1">別スマホ・別PCに表示されたQRをかざしてください</p>
+                <p class="text-sm font-bold text-ecru-50">Voton Call 専用QRリーダー</p>
+                <p class="text-xs text-ecru-300 mt-1">ホスト画面のQRコードをかざすと自動で連続読み取りします</p>
               </div>
               <button onclick="startQrCameraScanner()" class="px-5 py-2.5 rounded-full bg-accent-500 hover:bg-accent-600 text-white text-xs font-bold shadow-lg transition cursor-pointer">
-                カメラを起動して読み取る
+                専用リーダーを起動する
               </button>
             </div>
           </div>
@@ -984,293 +1004,162 @@
     const OFFLINE_CACHE_NAME = 'voton-call-offline-v2';
 
     // =========================================================================
-    // 超軽量SDPコンパクター（QRコードを粗く大きくしてカメラ一発読取を実現）
-    // 2,000文字超のフルSDPを約350文字の極小ペイロードへ圧縮・復元する
+    // 本物SDPのLZ圧縮 ＋ 分割アニメーションQR（クラウドゼロで100%確実接続）
+    // SDPの情報を一切削らずLZ圧縮し、約380文字ずつ分割してパラパラ表示する
     // =========================================================================
-    function compactSdpForQr(sessionDesc) {
-      const lines = sessionDesc.sdp.split(/\r?\n/);
-      let ufrag = '';
-      let pwd = '';
-      let fp = '';
-      const candidates = [];
-
-      for (const line of lines) {
-        if (!ufrag && line.startsWith('a=ice-ufrag:')) {
-          ufrag = line.slice('a=ice-ufrag:'.length).trim();
-        } else if (!pwd && line.startsWith('a=ice-pwd:')) {
-          pwd = line.slice('a=ice-pwd:'.length).trim();
-        } else if (!fp && line.startsWith('a=fingerprint:sha-256 ')) {
-          fp = line.slice('a=fingerprint:sha-256 '.length).trim();
-        } else if (line.startsWith('a=candidate:') && line.includes(' udp ')) {
-          // 接続に必要な host / srflx 候補のみ上位2つに絞って超軽量化
-          const parts = line.slice('a=candidate:'.length).split(' ');
-          if (parts.length >= 8 && (parts[7] === 'host' || parts[7] === 'srflx')) {
-            const ip = parts[4];
-            // IPv6の長い候補よりIPv4を優先しQRデータ量を最小化
-            if (!ip.includes(':') && candidates.length < 2) {
-              candidates.push(`${parts[0]}|${parts[2]}|${parts[3]}|${ip}|${parts[5]}|${parts[7]}`);
-            }
-          }
-        }
+    function encodeFullSdpPayload(sessionDesc) {
+      // 不要な空白行だけ整え、ブラウザ本物のSDP構造は100%そのまま保持
+      const cleanSdp = sessionDesc.sdp
+        .split(/\r?\n/)
+        .filter(line => line.trim() !== '')
+        .join('\n');
+      const obj = { t: sessionDesc.type, s: cleanSdp };
+      const jsonStr = JSON.stringify(obj);
+      if (typeof LZString !== 'undefined') {
+        return 'VCLZ.' + LZString.compressToEncodedURIComponent(jsonStr);
       }
+      return 'VCRAW.' + btoa(unescape(encodeURIComponent(jsonStr)));
+    }
 
-      const payload = {
-        t: sessionDesc.type === 'offer' ? 'o' : 'a',
-        u: ufrag,
-        p: pwd,
-        f: fp,
-        c: candidates
+    function decodeFullSdpPayload(rawString) {
+      if (rawString.startsWith('VCLZ.') && typeof LZString !== 'undefined') {
+        const decompressed = LZString.decompressFromEncodedURIComponent(rawString.slice(5));
+        const obj = JSON.parse(decompressed);
+        return { type: obj.t, sdp: obj.s };
+      }
+      if (rawString.startsWith('VCRAW.')) {
+        const obj = JSON.parse(decodeURIComponent(escape(atob(rawString.slice(6)))));
+        return { type: obj.t, sdp: obj.s };
+      }
+      return JSON.parse(decodeURIComponent(escape(atob(rawString))));
+    }
+
+    // 文字列をQRが粗く大きくなるサイズ(約380文字)ごとにチャンク分割
+    function splitIntoQrChunks(fullPayload, prefixTag) {
+      const CHUNK_SIZE = 380;
+      const total = Math.max(1, Math.ceil(fullPayload.length / CHUNK_SIZE));
+      const chunks = [];
+      for (let i = 0; i < total; i++) {
+        const slice = fullPayload.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+        chunks.push(`${prefixTag}|${i + 1}|${total}|${slice}`);
+      }
+      return chunks;
+    }
+
+    let hostQrAnimTimer = null;
+    let guestQrAnimTimer = null;
+    let zoomQrAnimTimer = null;
+    let hostQrChunks = [];
+    let guestQrChunks = [];
+
+    function startAnimatedQrLoop(containerId, badgeId, chunks, timerType, sizePx = 190) {
+      const box = document.getElementById(containerId);
+      const badge = badgeId ? document.getElementById(badgeId) : null;
+      if (!box || !chunks.length || typeof QRCode === 'undefined') return;
+
+      if (timerType === 'host' && hostQrAnimTimer) clearInterval(hostQrAnimTimer);
+      if (timerType === 'guest' && guestQrAnimTimer) clearInterval(guestQrAnimTimer);
+      if (timerType === 'zoom' && zoomQrAnimTimer) clearInterval(zoomQrAnimTimer);
+
+      let idx = 0;
+      const drawFrame = () => {
+        box.innerHTML = '';
+        if (badge) badge.textContent = `${idx + 1} / ${chunks.length}`;
+        new QRCode(box, {
+          text: chunks[idx],
+          width: sizePx,
+          height: sizePx,
+          colorDark: '#111111',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.L
+        });
+        idx = (idx + 1) % chunks.length;
       };
-      return 'VC1.' + btoa(JSON.stringify(payload));
+
+      drawFrame();
+      if (chunks.length > 1) {
+        const timer = setInterval(drawFrame, 650);
+        if (timerType === 'host') hostQrAnimTimer = timer;
+        if (timerType === 'guest') guestQrAnimTimer = timer;
+        if (timerType === 'zoom') zoomQrAnimTimer = timer;
+      }
     }
 
-    function expandCompactedSdp(rawString) {
-      if (!rawString.startsWith('VC1.')) {
-        // 旧フルJSON形式にも後方互換対応
-        return JSON.parse(decodeURIComponent(escape(atob(rawString))));
+    // 分割QRフレーム収集器
+    const chunkCollector = {
+      tag: '',
+      total: 0,
+      parts: {}
+    };
+
+    function resetChunkCollector() {
+      chunkCollector.tag = '';
+      chunkCollector.total = 0;
+      chunkCollector.parts = {};
+    }
+
+    function feedScannedQrFrame(rawFrame) {
+      const trimmed = rawFrame.trim();
+      // 分割フォーマット: VCO|1|3|payload または VCA|1|3|payload
+      const match = trimmed.match(/^(VC[OA])\|(\d+)\|(\d+)\|(.*)$/);
+      if (match) {
+        const [, tag, idxStr, totalStr, dataPart] = match;
+        const idx = parseInt(idxStr, 10);
+        const total = parseInt(totalStr, 10);
+
+        if (chunkCollector.tag !== tag || chunkCollector.total !== total) {
+          chunkCollector.tag = tag;
+          chunkCollector.total = total;
+          chunkCollector.parts = {};
+        }
+        chunkCollector.parts[idx] = dataPart;
+
+        const collectedCount = Object.keys(chunkCollector.parts).length;
+        if (collectedCount < total) {
+          return {
+            complete: false,
+            collected: collectedCount,
+            total
+          };
+        }
+
+        let assembled = '';
+        for (let i = 1; i <= total; i++) {
+          assembled += chunkCollector.parts[i] || '';
+        }
+        resetChunkCollector();
+        return { complete: true, payload: assembled };
       }
-      const data = JSON.parse(atob(rawString.slice(4)));
-      const type = data.t === 'o' ? 'offer' : 'answer';
-      const setupRole = type === 'offer' ? 'actpass' : 'active';
 
-      const candLines = (data.c || []).map(item => {
-        const [found, proto, prio, ip, port, typ] = item.split('|');
-        return `a=candidate:${found} 1 ${proto} ${prio} ${ip} ${port} typ ${typ}`;
-      });
-
-      const sdpLines = [
-        'v=0',
-        'o=- 4611731400430051336 2 IN IP4 127.0.0.1',
-        's=-',
-        't=0 0',
-        'a=group:BUNDLE 0 1 2',
-        'a=msid-semantic: WMS *',
-        // Audio m-line
-        'm=audio 9 UDP/TLS/RTP/SAVPF 111',
-        'c=IN IP4 0.0.0.0',
-        'a=rtcp:9 IN IP4 0.0.0.0',
-        `a=ice-ufrag:${data.u}`,
-        `a=ice-pwd:${data.p}`,
-        `a=fingerprint:sha-256 ${data.f}`,
-        `a=setup:${setupRole}`,
-        'a=mid:0',
-        'a=sendrecv',
-        'a=rtcp-mux',
-        'a=rtpmap:111 opus/48000/2',
-        ...candLines,
-        // Video m-line
-        'm=video 9 UDP/TLS/RTP/SAVPF 96',
-        'c=IN IP4 0.0.0.0',
-        'a=rtcp:9 IN IP4 0.0.0.0',
-        `a=ice-ufrag:${data.u}`,
-        `a=ice-pwd:${data.p}`,
-        `a=fingerprint:sha-256 ${data.f}`,
-        `a=setup:${setupRole}`,
-        'a=mid:1',
-        'a=sendrecv',
-        'a=rtcp-mux',
-        'a=rtpmap:96 VP8/90000',
-        ...candLines,
-        // DataChannel m-line
-        'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
-        'c=IN IP4 0.0.0.0',
-        `a=ice-ufrag:${data.u}`,
-        `a=ice-pwd:${data.p}`,
-        `a=fingerprint:sha-256 ${data.f}`,
-        `a=setup:${setupRole}`,
-        'a=mid:2',
-        'a=sctp-port:5000',
-        ...candLines,
-        ''
-      ];
-
-      return { type, sdp: sdpLines.join('\r\n') };
+      // 単一コードの場合
+      return { complete: true, payload: trimmed };
     }
 
     // =========================================================================
-    // 0. オンライン時の「今オフラインで使えるようにしますか？」確認＆ダウンロード処理
-    // =========================================================================
-    async function checkOfflineAvailabilityOnLoad() {
-      const headerBtn = document.getElementById('header-offline-btn');
-      const headerDot = document.getElementById('header-offline-dot');
-      const headerLabel = document.getElementById('header-offline-label');
-
-      if (!('serviceWorker' in navigator) || !('caches' in window)) {
-        return;
-      }
-
-      try {
-        const swUrl = window.location.pathname.startsWith('/call') ? '/call/sw.js' : './sw.js';
-        await navigator.serviceWorker.register(swUrl);
-      } catch (e) {
-        console.warn('ServiceWorker register skipped:', e);
-      }
-
-      const isAlreadyCached = await isAppCachedForOffline();
-
-      if (headerBtn) {
-        headerBtn.classList.remove('hidden');
-        if (isAlreadyCached) {
-          headerDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-          headerLabel.textContent = 'オフライン利用OK';
-        } else {
-          headerDot.className = 'w-2 h-2 rounded-full bg-amber-500';
-          headerLabel.textContent = 'オフライン未保存';
-        }
-      }
-
-      if (navigator.onLine && !isAlreadyCached) {
-        setTimeout(() => {
-          document.getElementById('offline-prompt-modal').classList.remove('hidden');
-        }, 2350);
-      }
-    }
-
-    async function isAppCachedForOffline() {
-      try {
-        const cacheNames = await caches.keys();
-        if (!cacheNames.includes(OFFLINE_CACHE_NAME)) return false;
-        const cache = await caches.open(OFFLINE_CACHE_NAME);
-        const currentPageUrl = window.location.origin + window.location.pathname;
-        const matchedPage =
-          (await cache.match(currentPageUrl, { ignoreSearch: true })) ||
-          (await cache.match('/call/', { ignoreSearch: true })) ||
-          (await cache.match('/call', { ignoreSearch: true }));
-        return Boolean(matchedPage);
-      } catch (e) {
-        return false;
-      }
-    }
-
-    function openOfflinePromptManual() {
-      document.getElementById('offline-prompt-modal').classList.remove('hidden');
-    }
-
-    function dismissOfflinePrompt() {
-      document.getElementById('offline-prompt-modal').classList.add('hidden');
-    }
-
-    async function startOfflineDownload() {
-      const actions = document.getElementById('offline-prompt-actions');
-      const progressWrap = document.getElementById('offline-download-progress');
-      const progressBar = document.getElementById('offline-progress-bar');
-      const progressPct = document.getElementById('offline-progress-pct');
-      const progressLabel = document.getElementById('offline-progress-label');
-
-      actions.classList.add('hidden');
-      progressWrap.classList.remove('hidden');
-
-      const currentUrl = window.location.origin + window.location.pathname;
-      const basePath = window.location.pathname.startsWith('/call') ? '/call' : '.';
-
-      const assetsToCache = [
-        currentUrl,
-        `${basePath}`,
-        `${basePath}/`,
-        `${basePath}/index.html`,
-        `${basePath}/sw.js`,
-        'https://cdn.tailwindcss.com',
-        'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
-        'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'
-      ];
-
-      try {
-        if ('serviceWorker' in navigator) {
-          await Promise.race([
-            navigator.serviceWorker.ready,
-            new Promise((resolve) => setTimeout(resolve, 1500))
-          ]);
-        }
-
-        const cache = await caches.open(OFFLINE_CACHE_NAME);
-
-        try {
-          const docRes = await fetch(currentUrl, { cache: 'reload' });
-          if (docRes && docRes.ok) {
-            await cache.put(currentUrl, docRes.clone());
-            await cache.put('/call', docRes.clone());
-            await cache.put('/call/', docRes.clone());
-            await cache.put('/call/index.html', docRes.clone());
-          }
-        } catch (docErr) {
-          const htmlBlob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], {
-            type: 'text/html; charset=utf-8'
-          });
-          const fallbackRes = new Response(htmlBlob, {
-            status: 200,
-            headers: { 'Content-Type': 'text/html; charset=utf-8' }
-          });
-          await cache.put(currentUrl, fallbackRes.clone());
-          await cache.put('/call', fallbackRes.clone());
-          await cache.put('/call/', fallbackRes.clone());
-          await cache.put('/call/index.html', fallbackRes.clone());
-        }
-
-        let completed = 0;
-        for (const assetUrl of assetsToCache) {
-          try {
-            const req = new Request(assetUrl, {
-              mode: assetUrl.startsWith('http') && !assetUrl.startsWith(window.location.origin) ? 'no-cors' : 'same-origin'
-            });
-            const res = await fetch(req);
-            if (res) {
-              await cache.put(assetUrl, res);
-            }
-          } catch (err) {}
-          completed++;
-          const pct = Math.round((completed / assetsToCache.length) * 100);
-          progressBar.style.width = `${pct}%`;
-          progressPct.textContent = `${pct}%`;
-        }
-
-        if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-          navigator.serviceWorker.controller.postMessage({ type: 'CACHE_ALL_ASSETS' });
-        }
-
-        progressLabel.textContent = 'ダウンロード完了！オフラインで使えます';
-        const headerDot = document.getElementById('header-offline-dot');
-        const headerLabel = document.getElementById('header-offline-label');
-        if (headerDot) headerDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
-        if (headerLabel) headerLabel.textContent = 'オフライン利用OK';
-
-        showToast('オフライン用データのダウンロードが完了しました！', 'success');
-        setTimeout(() => {
-          dismissOfflinePrompt();
-          actions.classList.remove('hidden');
-          progressWrap.classList.add('hidden');
-        }, 900);
-      } catch (e) {
-        showToast('オフライン保存中にエラーが発生しました。', 'error');
-        actions.classList.remove('hidden');
-        progressWrap.classList.add('hidden');
-      }
-    }
-
-    // =========================================================================
-    // 1. 起動時 P2P -> Call (Voton Call) モーフィング演出
+    // 1. スプラッシュ演出 & 画面遷移コントロール
     // =========================================================================
     function playIntroMorphAnimation() {
       const splash = document.getElementById('intro-splash');
-      const morphEl = document.getElementById('splash-morph');
-      const subtext = document.getElementById('splash-subtext');
+      const morph = document.getElementById('splash-morph');
+      const sub = document.getElementById('splash-subtext');
+      if (!splash || !morph) return;
 
       setTimeout(() => {
-        if (morphEl) morphEl.classList.add('is-morphed');
-        if (subtext) subtext.classList.remove('opacity-0');
-      }, 650);
+        morph.classList.add('is-morphed');
+        if (sub) sub.classList.remove('opacity-0');
+      }, 450);
 
       setTimeout(() => {
-        if (splash) splash.classList.add('splash-hidden');
-      }, 2200);
+        splash.classList.add('splash-hidden');
+      }, 1750);
     }
 
     function replayHeaderMorph() {
-      const headerMorph = document.getElementById('header-morph');
-      if (!headerMorph) return;
-      headerMorph.classList.remove('is-morphed');
-      setTimeout(() => {
-        headerMorph.classList.add('is-morphed');
-      }, 380);
+      const hm = document.getElementById('header-morph');
+      if (!hm) return;
+      hm.classList.remove('is-morphed');
+      void hm.offsetWidth;
+      setTimeout(() => hm.classList.add('is-morphed'), 120);
     }
 
     function handleLogoClick() {
@@ -1280,29 +1169,32 @@
       }
     }
 
-    // =========================================================================
-    // 2. 画面遷移制御
-    // =========================================================================
     function showChoiceView() {
       stopQrCameraScanner();
       stopHostAnswerScanner();
+      if (hostQrAnimTimer) {
+        clearInterval(hostQrAnimTimer);
+        hostQrAnimTimer = null;
+      }
+      if (guestQrAnimTimer) {
+        clearInterval(guestQrAnimTimer);
+        guestQrAnimTimer = null;
+      }
       document.getElementById('choice-view').classList.remove('hidden');
       document.getElementById('create-view').classList.add('hidden');
       document.getElementById('join-view').classList.add('hidden');
       document.getElementById('back-to-choice-btn').classList.add('hidden');
     }
 
-    async function enterCreateRoomMode() {
-      stopQrCameraScanner();
+    function enterCreateRoomMode() {
       document.getElementById('choice-view').classList.add('hidden');
       document.getElementById('join-view').classList.add('hidden');
       document.getElementById('create-view').classList.remove('hidden');
       document.getElementById('back-to-choice-btn').classList.remove('hidden');
-      await createManualOffer();
+      createManualOffer();
     }
 
     function enterJoinRoomMode(defaultTab = 'qr') {
-      stopHostAnswerScanner();
       document.getElementById('choice-view').classList.add('hidden');
       document.getElementById('create-view').classList.add('hidden');
       document.getElementById('join-view').classList.remove('hidden');
@@ -1317,67 +1209,145 @@
       const codePanel = document.getElementById('join-panel-code');
 
       if (tab === 'qr') {
-        qrBtn.className = 'px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition cursor-pointer';
-        codeBtn.className = 'px-4 py-2 rounded-xl text-xs font-semibold text-ecru-700 hover:text-ecru-900 transition cursor-pointer';
         qrPanel.classList.remove('hidden');
         codePanel.classList.add('hidden');
+        qrBtn.className = 'px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition cursor-pointer';
+        codeBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold text-ecru-700 hover:text-ecru-900 transition cursor-pointer';
       } else {
         stopQrCameraScanner();
-        codeBtn.className = 'px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition cursor-pointer';
-        qrBtn.className = 'px-4 py-2 rounded-xl text-xs font-semibold text-ecru-700 hover:text-ecru-900 transition cursor-pointer';
-        codePanel.classList.remove('hidden');
         qrPanel.classList.add('hidden');
+        codePanel.classList.remove('hidden');
+        codeBtn.className = 'px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition cursor-pointer';
+        qrBtn.className = 'px-4 py-2 rounded-xl text-xs font-bold text-ecru-700 hover:text-ecru-900 transition cursor-pointer';
       }
     }
 
     // =========================================================================
-    // 3. QRコード生成（粗大ドット＆拡大モーダル） & 読み取り
+    // 2. Service Worker & オフラインプリキャッシュ管理
     // =========================================================================
-    let currentHostQrText = '';
-    let currentGuestQrText = '';
+    async function checkOfflineAvailabilityOnLoad() {
+      const headerBtn = document.getElementById('header-offline-btn');
+      if (!('serviceWorker' in navigator) || !('caches' in window)) return;
 
-    function renderHostQrCode(offerCode) {
-      const box = document.getElementById('host-qrcode-box');
-      if (!box) return;
-      box.innerHTML = '';
+      try {
+        await navigator.serviceWorker.register('./sw.js');
+      } catch (e) {}
 
-      // 短縮パラメータ ?o= を使用してQR文字列長をさらに削減
-      const inviteUrl = `${PUBLIC_APP_URL}?o=${encodeURIComponent(offerCode)}`;
-      currentHostQrText = inviteUrl;
+      const isDownloaded = localStorage.getItem('voton_offline_ready') === '1';
+      updateOfflineHeaderBadge(isDownloaded);
+      if (headerBtn) headerBtn.classList.remove('hidden');
 
-      if (typeof QRCode !== 'undefined') {
-        new QRCode(box, {
-          text: inviteUrl,
-          width: 186,
-          height: 186,
-          colorDark: '#111111',
-          colorLight: '#FFFFFF',
-          correctLevel: QRCode.CorrectLevel.L
-        });
+      if (navigator.onLine && !isDownloaded && sessionStorage.getItem('voton_offline_dismissed') !== '1') {
+        setTimeout(() => {
+          document.getElementById('offline-prompt-modal').classList.remove('hidden');
+        }, 2100);
       }
+    }
+
+    function updateOfflineHeaderBadge(ready) {
+      const dot = document.getElementById('header-offline-dot');
+      const label = document.getElementById('header-offline-label');
+      if (!dot || !label) return;
+      if (ready) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        label.textContent = 'オフライン対応済';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        label.textContent = 'オフライン未保存';
+      }
+    }
+
+    function openOfflinePromptManual() {
+      document.getElementById('offline-prompt-modal').classList.remove('hidden');
+    }
+
+    function dismissOfflinePrompt() {
+      sessionStorage.setItem('voton_offline_dismissed', '1');
+      document.getElementById('offline-prompt-modal').classList.add('hidden');
+    }
+
+    async function startOfflineDownload() {
+      const progressWrap = document.getElementById('offline-download-progress');
+      const progressBar = document.getElementById('offline-progress-bar');
+      const progressPct = document.getElementById('offline-progress-pct');
+      const progressLabel = document.getElementById('offline-progress-label');
+      const actions = document.getElementById('offline-prompt-actions');
+
+      progressWrap.classList.remove('hidden');
+      actions.classList.add('hidden');
+
+      const setProgress = (pct, text) => {
+        progressBar.style.width = `${pct}%`;
+        progressPct.textContent = `${pct}%`;
+        if (text) progressLabel.textContent = text;
+      };
+
+      try {
+        setProgress(20, 'Service Worker を有効化中...');
+        const reg = await navigator.serviceWorker.register('./sw.js');
+        if (reg && reg.active) {
+          reg.active.postMessage({ type: 'CACHE_ALL_ASSETS' });
+        }
+
+        setProgress(45, 'アプリ本体をキャッシュへ保存中...');
+        const cache = await caches.open(OFFLINE_CACHE_NAME);
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const htmlHeaders = { 'Content-Type': 'text/html; charset=utf-8' };
+
+        await cache.put(window.location.href, new Response(htmlContent, { headers: htmlHeaders }));
+        await cache.put('/call/', new Response(htmlContent, { headers: htmlHeaders }));
+        await cache.put('/call', new Response(htmlContent, { headers: htmlHeaders }));
+        await cache.put('/call/index.html', new Response(htmlContent, { headers: htmlHeaders }));
+
+        setProgress(75, 'QR・圧縮ライブラリを保存中...');
+        const externalUrls = [
+          'https://cdn.tailwindcss.com',
+          'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+          'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js',
+          'https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js'
+        ];
+        await Promise.allSettled(
+          externalUrls.map(u => cache.add(new Request(u, { mode: 'no-cors' })).catch(() => null))
+        );
+
+        setProgress(100, 'ダウンロード完了！');
+        localStorage.setItem('voton_offline_ready', '1');
+        updateOfflineHeaderBadge(true);
+
+        setTimeout(() => {
+          document.getElementById('offline-prompt-modal').classList.add('hidden');
+          progressWrap.classList.add('hidden');
+          actions.classList.remove('hidden');
+          showToast('オフライン利用の準備が完了しました！', 'success');
+        }, 650);
+      } catch (err) {
+        progressWrap.classList.add('hidden');
+        actions.classList.remove('hidden');
+        showToast('オフライン保存中にエラーが発生しました: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 3. QRコード生成（粗大ドット＆拡大モーダル） & 専用QRリーダー
+    // =========================================================================
+    function renderHostQrCode(offerCode) {
+      hostQrChunks = splitIntoQrChunks(offerCode, 'VCO');
+      startAnimatedQrLoop('host-qrcode-box', 'host-qr-page-badge', hostQrChunks, 'host', 190);
     }
 
     function openQrZoomModal(who) {
-      const text = who === 'host' ? currentHostQrText : currentGuestQrText;
-      if (!text) return;
+      const chunks = who === 'host' ? hostQrChunks : guestQrChunks;
+      if (!chunks || !chunks.length) return;
       const modal = document.getElementById('qr-zoom-modal');
-      const container = document.getElementById('zoomed-qr-container');
-      container.innerHTML = '';
       modal.classList.remove('hidden');
-
-      if (typeof QRCode !== 'undefined') {
-        new QRCode(container, {
-          text,
-          width: 268,
-          height: 268,
-          colorDark: '#111111',
-          colorLight: '#FFFFFF',
-          correctLevel: QRCode.CorrectLevel.L
-        });
-      }
+      startAnimatedQrLoop('zoomed-qr-container', null, chunks, 'zoom', 268);
     }
 
     function closeQrZoomModal() {
+      if (zoomQrAnimTimer) {
+        clearInterval(zoomQrAnimTimer);
+        zoomQrAnimTimer = null;
+      }
       document.getElementById('qr-zoom-modal').classList.add('hidden');
     }
 
@@ -1385,8 +1355,12 @@
     let hostQrFrame = null;
 
     async function openHostAnswerScanner() {
+      resetChunkCollector();
       const wrap = document.getElementById('host-qr-reader-wrap');
       const video = document.getElementById('host-qr-video');
+      const badge = document.getElementById('host-scan-overlay-badge');
+      if (badge) badge.textContent = '相手の応答QRをかざしてください...';
+
       try {
         hostQrStream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: 'environment' },
@@ -1417,6 +1391,9 @@
     function tickHostQrScanner() {
       const video = document.getElementById('host-qr-video');
       const canvas = document.getElementById('qr-scanner-canvas');
+      const badge = document.getElementById('host-scan-overlay-badge');
+      const progressText = document.getElementById('host-scan-progress-text');
+
       if (!hostQrStream || video.readyState !== video.HAVE_ENOUGH_DATA) {
         hostQrFrame = requestAnimationFrame(tickHostQrScanner);
         return;
@@ -1426,13 +1403,24 @@
       const ctx = canvas.getContext('2d', { willReadFrequently: true });
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
       const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
       if (typeof jsQR !== 'undefined') {
-        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: 'dontInvert'
+        });
         if (code && code.data) {
-          stopHostAnswerScanner();
-          document.getElementById('host-answer-input').value = code.data.trim();
-          applyHostAnswerCode();
-          return;
+          const res = feedScannedQrFrame(code.data);
+          if (!res.complete) {
+            const msg = `読取中: ${res.collected} / ${res.total} 枚完了（そのまま待機）`;
+            if (badge) badge.textContent = msg;
+            if (progressText) progressText.textContent = msg;
+          } else {
+            stopHostAnswerScanner();
+            if (progressText) progressText.textContent = '✓ 全パーツ読取完了！接続中...';
+            document.getElementById('host-answer-input').value = res.payload;
+            applyHostAnswerCode();
+            return;
+          }
         }
       }
       hostQrFrame = requestAnimationFrame(tickHostQrScanner);
@@ -1456,10 +1444,13 @@
     let qrScanFrameId = null;
 
     async function startQrCameraScanner() {
+      resetChunkCollector();
       const video = document.getElementById('qr-scanner-video');
       const placeholder = document.getElementById('qr-scanner-placeholder');
       const overlay = document.getElementById('qr-scanner-overlay');
       const stopBtn = document.getElementById('stop-qr-cam-btn');
+      const pill = document.getElementById('guest-scan-progress-pill');
+      if (pill) pill.textContent = 'ホストのQR枠内に合わせてください';
 
       try {
         qrScannerStream = await navigator.mediaDevices.getUserMedia({
@@ -1506,6 +1497,8 @@
     function tickQrScanner() {
       const video = document.getElementById('qr-scanner-video');
       const canvas = document.getElementById('qr-scanner-canvas');
+      const pill = document.getElementById('guest-scan-progress-pill');
+
       if (!qrScannerStream || video.readyState !== video.HAVE_ENOUGH_DATA) {
         qrScanFrameId = requestAnimationFrame(tickQrScanner);
         return;
@@ -1522,9 +1515,17 @@
           inversionAttempts: 'dontInvert'
         });
         if (code && code.data) {
-          stopQrCameraScanner();
-          handleDecodedQrPayload(code.data);
-          return;
+          const res = feedScannedQrFrame(code.data);
+          if (!res.complete) {
+            if (pill) {
+              pill.textContent = `読取中: ${res.collected} / ${res.total} 枚完了（そのままかざしてください）`;
+              pill.className = 'px-3.5 py-1.5 rounded-full bg-accent-sage text-white text-xs font-bold shadow';
+            }
+          } else {
+            stopQrCameraScanner();
+            handleDecodedQrPayload(res.payload);
+            return;
+          }
         }
       }
 
@@ -1582,7 +1583,7 @@
         }
       } catch (e) {}
 
-      if (offerPayload.startsWith('VC1.') || offerPayload.startsWith('eyJ')) {
+      if (offerPayload.startsWith('VCLZ.') || offerPayload.startsWith('VCRAW.') || offerPayload.startsWith('eyJ')) {
         stopQrCameraScanner();
         document.getElementById('guest-offer-input').value = offerPayload;
         processGuestOfferCode();
@@ -1998,7 +1999,7 @@
 
     async function createManualOffer() {
       const statusEl = document.getElementById('host-offer-status');
-      if (statusEl) statusEl.textContent = '軽量QRを生成中...';
+      if (statusEl) statusEl.textContent = 'アニメーションQRを生成中...';
 
       await prepareDefaultStreamIfEmpty();
       createPeerConnection('direct-peer', true);
@@ -2006,18 +2007,17 @@
       await pc.setLocalDescription(offer);
       await waitForIceGatheringComplete(pc);
 
-      const compacted = compactSdpForQr(pc.localDescription);
-      document.getElementById('host-offer-output').value = compacted;
-      renderHostQrCode(compacted);
+      const encoded = encodeFullSdpPayload(pc.localDescription);
+      document.getElementById('host-offer-output').value = encoded;
+      renderHostQrCode(encoded);
 
-      if (statusEl) statusEl.textContent = '軽量QR準備完了（スキャン待ち）';
+      if (statusEl) statusEl.textContent = `分割QR準備完了（全${hostQrChunks.length}枚・自動切替中）`;
     }
 
     function copyHostOfferCode() {
       const val = document.getElementById('host-offer-output').value;
       if (val) {
-        const shareUrl = `${PUBLIC_APP_URL}?o=${encodeURIComponent(val)}`;
-        copyTextFallback(shareUrl, '直結招待URLをコピーしました！');
+        copyTextFallback(val, '招待コードをコピーしました！');
       }
     }
 
@@ -2036,8 +2036,12 @@
       } catch (e) {}
 
       try {
-        const desc = expandCompactedSdp(raw);
+        const desc = decodeFullSdpPayload(raw);
         await pc.setRemoteDescription(new RTCSessionDescription(desc));
+        if (hostQrAnimTimer) {
+          clearInterval(hostQrAnimTimer);
+          hostQrAnimTimer = null;
+        }
         enterStudioView('別デバイスP2P直結');
         replayHeaderMorph();
         showToast('Voton Call P2P直結が完了しました！', 'success');
@@ -2049,7 +2053,7 @@
     async function processGuestOfferCode() {
       let raw = document.getElementById('guest-offer-input').value.trim();
       if (!raw) {
-        showToast('ホストのQRを読み取るか、招待URL/コードを貼り付けてください。', 'warn');
+        showToast('ホストのQRを読み取るか、招待コードを貼り付けてください。', 'warn');
         return;
       }
       try {
@@ -2061,7 +2065,7 @@
       } catch (e) {}
 
       try {
-        const desc = expandCompactedSdp(raw);
+        const desc = decodeFullSdpPayload(raw);
         if (desc.type !== 'offer') {
           showToast('招待コード(Offer)の形式ではありません。', 'error');
           return;
@@ -2073,23 +2077,13 @@
         await pc.setLocalDescription(answer);
         await waitForIceGatheringComplete(pc);
 
-        const compactedAnswer = compactSdpForQr(pc.localDescription);
-        currentGuestQrText = compactedAnswer;
+        const encodedAnswer = encodeFullSdpPayload(pc.localDescription);
         document.getElementById('guest-answer-box').classList.remove('hidden');
-        document.getElementById('guest-answer-output').value = compactedAnswer;
+        document.getElementById('guest-answer-output').value = encodedAnswer;
 
-        const answerQrEl = document.getElementById('guest-answer-qr');
-        if (answerQrEl && typeof QRCode !== 'undefined') {
-          answerQrEl.innerHTML = '';
-          new QRCode(answerQrEl, {
-            text: compactedAnswer,
-            width: 186,
-            height: 186,
-            colorDark: '#111111',
-            colorLight: '#FFFFFF',
-            correctLevel: QRCode.CorrectLevel.L
-          });
-        }
+        guestQrChunks = splitIntoQrChunks(encodedAnswer, 'VCA');
+        startAnimatedQrLoop('guest-answer-qr', 'guest-qr-page-badge', guestQrChunks, 'guest', 190);
+
         showToast('応答QRコードを表示しました！ホストに見せて読み取ってください。', 'success');
       } catch (err) {
         showToast('招待データの読み取りに失敗しました。再度お試しください。', 'error');
