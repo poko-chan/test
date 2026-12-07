@@ -536,7 +536,7 @@
           <!-- アニメーションQRコード表示ボックス（分割表示で粗大ドットを実現） -->
           <div class="p-4 sm:p-5 rounded-2xl glass-subpanel flex flex-col sm:flex-row items-center gap-5 mb-4">
             <div class="flex flex-col items-center gap-2 shrink-0">
-              <div onclick="openQrZoomModal('host')" title="クリックでQRコードを全画面拡大" class="cursor-pointer group relative bg-white p-3 rounded-2xl shadow-md border border-ecru-200 flex items-center justify-center w-[215px] h-[215px]">
+              <div onclick="openQrZoomModal('host')" title="クリックでQRコードを全画面拡大" class="cursor-pointer group relative bg-white p-3 rounded-2xl shadow-md border border-ecru-200 flex items-center justify-center w-[225px] h-[225px]">
                 <div id="host-qrcode-box" class="w-full h-full flex items-center justify-center"></div>
                 <span id="host-qr-page-badge" class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-accent-500 text-white text-[10px] font-bold shadow">
                   1 / 1
@@ -545,7 +545,11 @@
                   🔍 拡大
                 </span>
               </div>
-              <span class="text-[10px] font-semibold text-ecru-700">読み取りやすいよう自動切替表示中</span>
+              <div class="flex items-center gap-2">
+                <button onclick="stepHostQr(-1)" class="px-2 py-0.5 rounded bg-white/80 border border-ecru-300 text-[10px] font-bold text-ecru-800 cursor-pointer">◀ 前</button>
+                <span id="host-qr-mode-label" class="text-[10px] font-semibold text-ecru-700">自動切替中</span>
+                <button onclick="stepHostQr(1)" class="px-2 py-0.5 rounded bg-white/80 border border-ecru-300 text-[10px] font-bold text-ecru-800 cursor-pointer">次 ▶</button>
+              </div>
             </div>
 
             <div class="flex-1 text-center sm:text-left space-y-2.5">
@@ -638,13 +642,17 @@
             この「応答QRコード」をホスト側のカメラで見せてください
           </p>
           <div class="flex flex-col items-center gap-1.5">
-            <div onclick="openQrZoomModal('guest')" title="クリックでQRコードを拡大" class="cursor-pointer bg-white p-3 rounded-2xl border border-ecru-200 shadow-sm w-[215px] h-[215px] flex items-center justify-center relative">
+            <div onclick="openQrZoomModal('guest')" title="クリックでQRコードを拡大" class="cursor-pointer bg-white p-3 rounded-2xl border border-ecru-200 shadow-sm w-[225px] h-[225px] flex items-center justify-center relative">
               <div id="guest-answer-qr" class="w-full h-full flex items-center justify-center"></div>
               <span id="guest-qr-page-badge" class="absolute top-1.5 left-1.5 px-2 py-0.5 rounded bg-accent-sage text-white text-[10px] font-bold shadow">
                 1 / 1
               </span>
             </div>
-            <span class="text-[10px] text-ecru-700 font-semibold">全パーツ自動切替表示中（かざすだけで読取完了）</span>
+            <div class="flex items-center gap-2">
+              <button onclick="stepGuestQr(-1)" class="px-2 py-0.5 rounded bg-ecru-100 border border-ecru-300 text-[10px] font-bold text-ecru-800 cursor-pointer">◀ 前</button>
+              <span class="text-[10px] text-ecru-700 font-semibold">全パーツ自動切替中</span>
+              <button onclick="stepGuestQr(1)" class="px-2 py-0.5 rounded bg-ecru-100 border border-ecru-300 text-[10px] font-bold text-ecru-800 cursor-pointer">次 ▶</button>
+            </div>
           </div>
           <div class="flex gap-2 max-w-md mx-auto">
             <input id="guest-answer-output" type="text" readonly class="flex-1 bg-ecru-50 border border-ecru-300 rounded-xl px-3 py-2 text-xs font-mono text-ecru-900" />
@@ -1008,10 +1016,11 @@
     // SDPの情報を一切削らずLZ圧縮し、約380文字ずつ分割してパラパラ表示する
     // =========================================================================
     function encodeFullSdpPayload(sessionDesc) {
-      // 不要な空白行だけ整え、ブラウザ本物のSDP構造は100%そのまま保持
+      // ブラウザ本物のSDP構造を保持しつつ空白行のみ除去
       const cleanSdp = sessionDesc.sdp
         .split(/\r?\n/)
-        .filter(line => line.trim() !== '')
+        .map(line => line.trim())
+        .filter(line => line !== '')
         .join('\n');
       const obj = { t: sessionDesc.type, s: cleanSdp };
       const jsonStr = JSON.stringify(obj);
@@ -1022,16 +1031,37 @@
     }
 
     function decodeFullSdpPayload(rawString) {
-      if (rawString.startsWith('VCLZ.') && typeof LZString !== 'undefined') {
-        const decompressed = LZString.decompressFromEncodedURIComponent(rawString.slice(5));
-        const obj = JSON.parse(decompressed);
-        return { type: obj.t, sdp: obj.s };
+      // 前後の空白・改行・全角スペース・URLパラメータなどを徹底クリーニング
+      let cleaned = rawString.replace(/[\s\u3000]+/g, '');
+      const vclzIdx = cleaned.indexOf('VCLZ.');
+      const vcrawIdx = cleaned.indexOf('VCRAW.');
+      if (vclzIdx !== -1) cleaned = cleaned.slice(vclzIdx);
+      else if (vcrawIdx !== -1) cleaned = cleaned.slice(vcrawIdx);
+
+      let obj = null;
+      if (cleaned.startsWith('VCLZ.') && typeof LZString !== 'undefined') {
+        const decompressed = LZString.decompressFromEncodedURIComponent(cleaned.slice(5));
+        if (!decompressed) throw new Error('LZ解凍に失敗しました');
+        obj = JSON.parse(decompressed);
+      } else if (cleaned.startsWith('VCRAW.')) {
+        const json = decodeURIComponent(escape(atob(cleaned.slice(6))));
+        obj = JSON.parse(json);
+      } else {
+        obj = JSON.parse(decodeURIComponent(escape(atob(cleaned))));
       }
-      if (rawString.startsWith('VCRAW.')) {
-        const obj = JSON.parse(decodeURIComponent(escape(atob(rawString.slice(6)))));
-        return { type: obj.t, sdp: obj.s };
+
+      if (!obj || !obj.t || !obj.s) {
+        throw new Error('SDPデータ構造が不正です');
       }
-      return JSON.parse(decodeURIComponent(escape(atob(rawString))));
+
+      // WebRTC仕様に合わせて改行コードを必ず \r\n (CRLF) に正規化し末尾改行を付与
+      const normalizedSdp = obj.s
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line !== '')
+        .join('\r\n') + '\r\n';
+
+      return { type: obj.t, sdp: normalizedSdp };
     }
 
     // 文字列をQRが粗く大きくなるサイズ(約380文字)ごとにチャンク分割
@@ -1051,10 +1081,49 @@
     let zoomQrAnimTimer = null;
     let hostQrChunks = [];
     let guestQrChunks = [];
+    let hostQrIndex = 0;
+    let guestQrIndex = 0;
 
-    function startAnimatedQrLoop(containerId, badgeId, chunks, timerType, sizePx = 190) {
+    function renderSingleQrFrame(containerId, badgeId, chunks, idx, sizePx) {
       const box = document.getElementById(containerId);
       const badge = badgeId ? document.getElementById(badgeId) : null;
+      if (!box || !chunks.length || typeof QRCode === 'undefined') return;
+      box.innerHTML = '';
+      if (badge) badge.textContent = `${idx + 1} / ${chunks.length}`;
+      new QRCode(box, {
+        text: chunks[idx],
+        width: sizePx,
+        height: sizePx,
+        colorDark: '#111111',
+        colorLight: '#FFFFFF',
+        correctLevel: QRCode.CorrectLevel.L
+      });
+    }
+
+    function stepHostQr(delta) {
+      if (!hostQrChunks.length) return;
+      if (hostQrAnimTimer) {
+        clearInterval(hostQrAnimTimer);
+        hostQrAnimTimer = null;
+        const lbl = document.getElementById('host-qr-mode-label');
+        if (lbl) lbl.textContent = '手動コマ送り';
+      }
+      hostQrIndex = (hostQrIndex + delta + hostQrChunks.length) % hostQrChunks.length;
+      renderSingleQrFrame('host-qrcode-box', 'host-qr-page-badge', hostQrChunks, hostQrIndex, 200);
+    }
+
+    function stepGuestQr(delta) {
+      if (!guestQrChunks.length) return;
+      if (guestQrAnimTimer) {
+        clearInterval(guestQrAnimTimer);
+        guestQrAnimTimer = null;
+      }
+      guestQrIndex = (guestQrIndex + delta + guestQrChunks.length) % guestQrChunks.length;
+      renderSingleQrFrame('guest-answer-qr', 'guest-qr-page-badge', guestQrChunks, guestQrIndex, 200);
+    }
+
+    function startAnimatedQrLoop(containerId, badgeId, chunks, timerType, sizePx = 200) {
+      const box = document.getElementById(containerId);
       if (!box || !chunks.length || typeof QRCode === 'undefined') return;
 
       if (timerType === 'host' && hostQrAnimTimer) clearInterval(hostQrAnimTimer);
@@ -1063,22 +1132,15 @@
 
       let idx = 0;
       const drawFrame = () => {
-        box.innerHTML = '';
-        if (badge) badge.textContent = `${idx + 1} / ${chunks.length}`;
-        new QRCode(box, {
-          text: chunks[idx],
-          width: sizePx,
-          height: sizePx,
-          colorDark: '#111111',
-          colorLight: '#FFFFFF',
-          correctLevel: QRCode.CorrectLevel.L
-        });
+        if (timerType === 'host') hostQrIndex = idx;
+        if (timerType === 'guest') guestQrIndex = idx;
+        renderSingleQrFrame(containerId, badgeId, chunks, idx, sizePx);
         idx = (idx + 1) % chunks.length;
       };
 
       drawFrame();
       if (chunks.length > 1) {
-        const timer = setInterval(drawFrame, 650);
+        const timer = setInterval(drawFrame, 1100);
         if (timerType === 'host') hostQrAnimTimer = timer;
         if (timerType === 'guest') guestQrAnimTimer = timer;
         if (timerType === 'zoom') zoomQrAnimTimer = timer;
@@ -1116,10 +1178,15 @@
 
         const collectedCount = Object.keys(chunkCollector.parts).length;
         if (collectedCount < total) {
+          const missing = [];
+          for (let i = 1; i <= total; i++) {
+            if (!chunkCollector.parts[i]) missing.push(i);
+          }
           return {
             complete: false,
             collected: collectedCount,
-            total
+            total,
+            missing
           };
         }
 
@@ -1411,7 +1478,7 @@
         if (code && code.data) {
           const res = feedScannedQrFrame(code.data);
           if (!res.complete) {
-            const msg = `読取中: ${res.collected} / ${res.total} 枚完了（そのまま待機）`;
+            const msg = `読取中: ${res.collected}/${res.total}枚 (あと${res.missing.join(',')}番)`;
             if (badge) badge.textContent = msg;
             if (progressText) progressText.textContent = msg;
           } else {
@@ -1518,7 +1585,7 @@
           const res = feedScannedQrFrame(code.data);
           if (!res.complete) {
             if (pill) {
-              pill.textContent = `読取中: ${res.collected} / ${res.total} 枚完了（そのままかざしてください）`;
+              pill.textContent = `読取中: ${res.collected}/${res.total}枚 (あと${res.missing.join(',')}番)`;
               pill.className = 'px-3.5 py-1.5 rounded-full bg-accent-sage text-white text-xs font-bold shadow';
             }
           } else {
@@ -1844,9 +1911,23 @@
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === 'connected') {
           updateConnectionStatus('connected', `接続中: ${remotePeerId}`);
+          if (document.getElementById('call-studio-view').classList.contains('hidden')) {
+            enterStudioView('P2Pダイレクト接続');
+            replayHeaderMorph();
+          }
         } else if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
           showToast('接続が切断されました。', 'warn');
           cleanupCallState();
+        }
+      };
+
+      pc.oniceconnectionstatechange = () => {
+        if (pc.iceConnectionState === 'connected' || pc.iceConnectionState === 'completed') {
+          updateConnectionStatus('connected', `接続中: ${remotePeerId}`);
+          if (document.getElementById('call-studio-view').classList.contains('hidden')) {
+            enterStudioView('P2Pダイレクト接続');
+            replayHeaderMorph();
+          }
         }
       };
 
@@ -1986,6 +2067,8 @@
           resolve();
           return;
         }
+        // オフライン環境ではSTUN応答を待たずローカルIP候補のみで高速完了させる
+        const timeoutMs = navigator.onLine ? 1800 : 350;
         const check = () => {
           if (peerConn.iceGatheringState === 'complete') {
             peerConn.removeEventListener('icegatheringstatechange', check);
@@ -1993,7 +2076,7 @@
           }
         };
         peerConn.addEventListener('icegatheringstatechange', check);
-        setTimeout(resolve, 1800);
+        setTimeout(resolve, timeoutMs);
       });
     }
 
@@ -2028,10 +2111,13 @@
         return;
       }
       try {
-        if (raw.startsWith('http://') || raw.startsWith('https://')) {
-          const u = new URL(raw);
-          if (u.searchParams.get('a')) raw = u.searchParams.get('a');
-          else if (u.searchParams.get('answer')) raw = u.searchParams.get('answer');
+        if (raw.includes('http://') || raw.includes('https://')) {
+          const urlMatch = raw.match(/https?:\/\/[^\s]+/);
+          if (urlMatch) {
+            const u = new URL(urlMatch[0]);
+            if (u.searchParams.get('a')) raw = u.searchParams.get('a');
+            else if (u.searchParams.get('answer')) raw = u.searchParams.get('answer');
+          }
         }
       } catch (e) {}
 
@@ -2046,7 +2132,8 @@
         replayHeaderMorph();
         showToast('Voton Call P2P直結が完了しました！', 'success');
       } catch (err) {
-        showToast('応答コードの形式が正しくありません。', 'error');
+        console.error('applyHostAnswerCode error:', err);
+        showToast('応答データの読取エラー: ' + (err.message || '形式不正'), 'error');
       }
     }
 
@@ -2057,10 +2144,13 @@
         return;
       }
       try {
-        if (raw.startsWith('http://') || raw.startsWith('https://')) {
-          const u = new URL(raw);
-          const off = u.searchParams.get('o') || u.searchParams.get('offer');
-          if (off) raw = off;
+        if (raw.includes('http://') || raw.includes('https://')) {
+          const urlMatch = raw.match(/https?:\/\/[^\s]+/);
+          if (urlMatch) {
+            const u = new URL(urlMatch[0]);
+            const off = u.searchParams.get('o') || u.searchParams.get('offer');
+            if (off) raw = off;
+          }
         }
       } catch (e) {}
 
@@ -2086,7 +2176,8 @@
 
         showToast('応答QRコードを表示しました！ホストに見せて読み取ってください。', 'success');
       } catch (err) {
-        showToast('招待データの読み取りに失敗しました。再度お試しください。', 'error');
+        console.error('processGuestOfferCode error:', err);
+        showToast('招待データの読取エラー: ' + (err.message || '再度お試しください'), 'error');
       }
     }
 
