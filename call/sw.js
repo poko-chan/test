@@ -50,7 +50,7 @@ self.addEventListener('fetch', (event) => {
   const reqUrl = new URL(event.request.url);
 
   // ページ遷移（リロード・直打ち・QR起動）時の処理
-  if (event.request.mode === 'navigate' || reqUrl.pathname === '/call' || reqUrl.pathname === '/call/') {
+  if (event.request.mode === 'navigate' || reqUrl.pathname === '/call' || reqUrl.pathname === '/call/' || reqUrl.pathname.endsWith('/index.html')) {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
@@ -59,21 +59,32 @@ self.addEventListener('fetch', (event) => {
             caches.open(CACHE_NAME).then((cache) => {
               cache.put(event.request.url, copy.clone());
               cache.put('/call', copy.clone());
-              cache.put('/call/', copy);
+              cache.put('/call/', copy.clone());
+              cache.put('/call/index.html', copy);
             });
           }
           return response;
         })
         .catch(async () => {
           const cache = await caches.open(CACHE_NAME);
-          return (
+          const cachedDoc =
             (await cache.match(event.request.url, { ignoreSearch: true })) ||
             (await cache.match('/call', { ignoreSearch: true })) ||
             (await cache.match('/call/', { ignoreSearch: true })) ||
             (await cache.match('/call/index.html', { ignoreSearch: true })) ||
             (await cache.match('./', { ignoreSearch: true })) ||
-            (await cache.match('./index.html', { ignoreSearch: true }))
-          );
+            (await cache.match('./index.html', { ignoreSearch: true }));
+          if (cachedDoc) return cachedDoc;
+
+          // キャッシュ内の最初のHTMLレスポンスをフォールバック返却
+          const keys = await cache.keys();
+          for (const key of keys) {
+            const res = await cache.match(key);
+            if (res && (res.headers.get('content-type') || '').includes('text/html')) {
+              return res;
+            }
+          }
+          return new Response('Offline cache not found', { status: 503 });
         })
     );
     return;
