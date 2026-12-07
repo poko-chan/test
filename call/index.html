@@ -6,7 +6,7 @@
   <title>Voton Call — 画面共有が主役のP2P通話</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- QRコード生成・読み取りライブラリ -->
+  <!-- QRコード生成・読み取り・圧縮ライブラリ -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
@@ -1005,7 +1005,7 @@
   </main>
 
   <!-- =========================================================================
-       P2P WebRTC エンジン & 超軽量SDPコンパクター & Zoom UI & オフライン制御
+       P2P WebRTC エンジン & アニメーションQR & Zoom UI & オフライン制御
        ========================================================================= -->
   <script>
     const PUBLIC_APP_URL = 'https://kohki-test.vercel.app/call/';
@@ -1013,10 +1013,8 @@
 
     // =========================================================================
     // 本物SDPのLZ圧縮 ＋ 分割アニメーションQR（クラウドゼロで100%確実接続）
-    // SDPの情報を一切削らずLZ圧縮し、約380文字ずつ分割してパラパラ表示する
     // =========================================================================
     function encodeFullSdpPayload(sessionDesc) {
-      // ブラウザ本物のSDP構造を保持しつつ空白行のみ除去
       const cleanSdp = sessionDesc.sdp
         .split(/\r?\n/)
         .map(line => line.trim())
@@ -1031,7 +1029,6 @@
     }
 
     function decodeFullSdpPayload(rawString) {
-      // 前後の空白・改行・全角スペース・URLパラメータなどを徹底クリーニング
       let cleaned = rawString.replace(/[\s\u3000]+/g, '');
       const vclzIdx = cleaned.indexOf('VCLZ.');
       const vcrawIdx = cleaned.indexOf('VCRAW.');
@@ -1054,7 +1051,6 @@
         throw new Error('SDPデータ構造が不正です');
       }
 
-      // WebRTC仕様に合わせて改行コードを必ず \r\n (CRLF) に正規化し末尾改行を付与
       const normalizedSdp = obj.s
         .split(/\r?\n/)
         .map(line => line.trim())
@@ -1064,7 +1060,6 @@
       return { type: obj.t, sdp: normalizedSdp };
     }
 
-    // 文字列をQRが粗く大きくなるサイズ(約380文字)ごとにチャンク分割
     function splitIntoQrChunks(fullPayload, prefixTag) {
       const CHUNK_SIZE = 380;
       const total = Math.max(1, Math.ceil(fullPayload.length / CHUNK_SIZE));
@@ -1147,7 +1142,6 @@
       }
     }
 
-    // 分割QRフレーム収集器
     const chunkCollector = {
       tag: '',
       total: 0,
@@ -1162,7 +1156,6 @@
 
     function feedScannedQrFrame(rawFrame) {
       const trimmed = rawFrame.trim();
-      // 分割フォーマット: VCO|1|3|payload または VCA|1|3|payload
       const match = trimmed.match(/^(VC[OA])\|(\d+)\|(\d+)\|(.*)$/);
       if (match) {
         const [, tag, idxStr, totalStr, dataPart] = match;
@@ -1198,7 +1191,6 @@
         return { complete: true, payload: assembled };
       }
 
-      // 単一コードの場合
       return { complete: true, payload: trimmed };
     }
 
@@ -2067,7 +2059,6 @@
           resolve();
           return;
         }
-        // オフライン環境ではSTUN応答を待たずローカルIP候補のみで高速完了させる
         const timeoutMs = navigator.onLine ? 1800 : 350;
         const check = () => {
           if (peerConn.iceGatheringState === 'complete') {
