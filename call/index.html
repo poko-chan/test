@@ -9,11 +9,21 @@
   <!-- QRコード生成・読み取りライブラリ -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <!-- Google Fonts: Inter & Plus Jakarta Sans & Noto Sans JP -->
+  <!-- Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
   <script>
+    // /call（末尾スラッシュなし）で開かれた場合、Service Workerのスコープ(/call/)と一致させるためオンライン時にURLを正規化
+    (function normalizeCallPath() {
+      try {
+        if (window.location.pathname === '/call') {
+          const newUrl = '/call/' + window.location.search + window.location.hash;
+          window.history.replaceState(null, '', newUrl);
+        }
+      } catch (e) {}
+    })();
+
     tailwind.config = {
       theme: {
         extend: {
@@ -40,7 +50,7 @@
             zoom: {
               bg: '#1A1A1A',
               bar: '#222222',
-              tile: '#2B2B2B',
+              tile: '#262626',
               blue: '#0E71EB',
               green: '#23D160',
               red: '#E02828',
@@ -65,7 +75,7 @@
 
     /* グラスモーフィズム共通スタイル */
     .glass-panel {
-      background: rgba(255, 253, 249, 0.58);
+      background: rgba(255, 253, 249, 0.62);
       backdrop-filter: blur(22px) saturate(140%);
       -webkit-backdrop-filter: blur(22px) saturate(140%);
       border: 1px solid rgba(255, 255, 255, 0.78);
@@ -75,14 +85,14 @@
     }
 
     .glass-subpanel {
-      background: rgba(246, 242, 233, 0.55);
+      background: rgba(246, 242, 233, 0.58);
       backdrop-filter: blur(14px);
       -webkit-backdrop-filter: blur(14px);
       border: 1px solid rgba(255, 255, 255, 0.65);
     }
 
     .glass-btn {
-      background: rgba(255, 253, 249, 0.72);
+      background: rgba(255, 253, 249, 0.75);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.85);
@@ -91,30 +101,9 @@
     }
 
     .glass-btn:hover {
-      background: rgba(255, 255, 255, 0.92);
+      background: rgba(255, 255, 255, 0.94);
       transform: translateY(-1px);
       box-shadow: 0 8px 20px -6px rgba(61, 55, 46, 0.14);
-    }
-
-    .glass-btn:active {
-      transform: translateY(0);
-    }
-
-    /* スクロールバーの生成り調カスタマイズ */
-    ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: rgba(237, 230, 214, 0.4);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(168, 154, 132, 0.5);
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: rgba(140, 126, 104, 0.7);
     }
 
     /* =========================================================
@@ -161,9 +150,7 @@
       align-items: center;
       justify-content: center;
       position: relative;
-      transition:
-        transform 0.7s cubic-bezier(0.22, 1, 0.36, 1),
-        color 0.5s ease;
+      transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .morph-char {
@@ -223,7 +210,6 @@
       filter: blur(0);
     }
 
-    /* スプラッシュ画面フェードアウト */
     #intro-splash {
       transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.6s;
     }
@@ -233,7 +219,19 @@
       pointer-events: none;
     }
 
-    /* QRスキャン枠のレーザーアニメーション */
+    /* QR画像がぼやけずクッキリ描画されるようにする */
+    #host-qrcode-box img,
+    #host-qrcode-box canvas,
+    #guest-answer-qr img,
+    #guest-answer-qr canvas,
+    #zoomed-qr-container img,
+    #zoomed-qr-container canvas {
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      width: 100% !important;
+      height: 100% !important;
+    }
+
     @keyframes scanLine {
       0%, 100% { transform: translateY(0); }
       50% { transform: translateY(190px); }
@@ -242,7 +240,6 @@
       animation: scanLine 2.4s ease-in-out infinite;
     }
 
-    /* リアクション絵文字フロートアニメーション */
     @keyframes floatReaction {
       0% { opacity: 0; transform: translateY(20px) scale(0.6); }
       15% { opacity: 1; transform: translateY(0) scale(1.1); }
@@ -253,9 +250,9 @@
       animation: floatReaction 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
 
-    /* Zoom風アクティブスピーカー緑枠 */
+    /* Zoomスピーカー緑枠 */
     .zoom-speaker-ring {
-      box-shadow: 0 0 0 2.5px #23D160;
+      box-shadow: 0 0 0 2px #23D160;
     }
 
     video {
@@ -263,9 +260,6 @@
     }
     .video-contain {
       object-fit: contain;
-    }
-    .video-cover {
-      object-fit: cover;
     }
   </style>
 </head>
@@ -302,6 +296,20 @@
   </div>
 
   <!-- =========================================================================
+       QRコード全画面拡大モーダル（カメラで確実に読み取りたいとき用）
+       ========================================================================= -->
+  <div id="qr-zoom-modal" onclick="closeQrZoomModal()" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-3xl p-6 max-w-sm w-full text-center space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-ecru-900">読み取り用 拡大QRコード</span>
+        <button onclick="closeQrZoomModal()" class="w-7 h-7 rounded-full bg-ecru-100 text-ecru-800 text-xs font-bold cursor-pointer">✕</button>
+      </div>
+      <div id="zoomed-qr-container" class="w-72 h-72 mx-auto bg-white p-2 border border-ecru-200 rounded-2xl flex items-center justify-center"></div>
+      <p class="text-[11px] text-ecru-700">画面の明るさを上げるとより一瞬で読み取れます</p>
+    </div>
+  </div>
+
+  <!-- =========================================================================
        オンライン時：オフライン利用準備確認モーダル（未ダウンロード時のみ表示）
        ========================================================================= -->
   <div id="offline-prompt-modal" class="hidden fixed inset-0 z-40 flex items-end sm:items-center justify-center p-4 bg-ecru-900/35 backdrop-blur-sm">
@@ -321,7 +329,6 @@
         </div>
       </div>
 
-      <!-- ダウンロード進捗バー -->
       <div id="offline-download-progress" class="hidden space-y-1.5">
         <div class="flex justify-between text-[11px] font-semibold text-ecru-800">
           <span id="offline-progress-label">オフライン用データをダウンロード中...</span>
@@ -351,7 +358,6 @@
        ========================================================================= -->
   <header id="main-header" class="sticky top-0 z-30 px-4 pt-3 sm:px-6">
     <div class="max-w-7xl mx-auto glass-panel rounded-2xl px-4 sm:px-6 h-16 flex items-center justify-between">
-      <!-- ブランドロゴ (クリックでホーム/演出リプレイ) -->
       <div class="flex items-center gap-3 cursor-pointer group" onclick="handleLogoClick()" title="Voton Call ホームへ戻る">
         <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-accent-500 to-accent-600 flex items-center justify-center shadow-md shadow-accent-500/20 text-white font-display font-extrabold text-sm tracking-tighter group-hover:scale-105 transition-transform">
           VC
@@ -378,7 +384,6 @@
         </div>
       </div>
 
-      <!-- 接続ステータスバッジ & オフライン準備ボタン & 戻るボタン -->
       <div class="flex items-center gap-2 sm:gap-3">
         <button id="header-offline-btn" onclick="openOfflinePromptManual()" class="hidden px-3 py-1.5 rounded-full glass-btn text-[11px] font-bold text-accent-sage flex items-center gap-1.5 cursor-pointer" title="オフライン利用の設定">
           <span id="header-offline-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -418,7 +423,6 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- カード1: ルームをつくる -->
         <button onclick="enterCreateRoomMode()" class="glass-panel rounded-[2.25rem] p-7 sm:p-8 text-left group hover:border-accent-500/50 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between cursor-pointer">
           <div>
             <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent-500 to-accent-600 text-white flex items-center justify-center shadow-lg shadow-accent-500/25 mb-6 group-hover:scale-105 transition-transform">
@@ -429,7 +433,7 @@
             <span class="text-xs font-bold tracking-wider uppercase text-accent-600">Host a Session</span>
             <h2 class="text-2xl font-bold text-ecru-900 mt-1">ルームをつくる</h2>
             <p class="text-sm text-ecru-700 mt-2.5 leading-relaxed">
-              自分の画面共有やカメラをセットし、別スマホ・別PCで読み取れる直結QRコードと招待URLを発行します。
+              自分の画面共有やカメラをセットし、別スマホ・別PCで一瞬で読み取れる粗大ドットQRコードを発行します。
             </p>
           </div>
           <div class="mt-7 inline-flex items-center gap-2 text-sm font-bold text-accent-600 group-hover:translate-x-1 transition-transform">
@@ -438,7 +442,6 @@
           </div>
         </button>
 
-        <!-- カード2: 参加する -->
         <button onclick="enterJoinRoomMode('qr')" class="glass-panel rounded-[2.25rem] p-7 sm:p-8 text-left group hover:border-accent-sage/50 transition-all duration-300 hover:-translate-y-1 flex flex-col justify-between cursor-pointer">
           <div>
             <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-accent-sage to-emerald-800 text-white flex items-center justify-center shadow-lg shadow-emerald-900/20 mb-6 group-hover:scale-105 transition-transform">
@@ -461,106 +464,97 @@
     </section>
 
     <!-- =========================================================================
-         VIEW 1A: ルームをつくる画面 (画面共有セット + 招待QRコード発行)
+         VIEW 1A: ルームをつくる画面 (画面共有セット + 粗大ドットQRコード発行)
          ========================================================================= -->
     <section id="create-view" class="hidden flex-1 max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-      <!-- 左側：画面共有ファーストの事前プレビューパネル (7カラム) -->
-      <div class="lg:col-span-7 flex flex-col gap-4">
+      <!-- 左側：画面共有ファーストの事前プレビューパネル -->
+      <div class="lg:col-span-6 flex flex-col gap-4">
         <div class="glass-panel rounded-[2rem] p-5 sm:p-6">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
               <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-semibold tracking-wider uppercase bg-accent-500/12 text-accent-600 border border-accent-500/20 mb-1.5">
                 Screen Share First
               </span>
-              <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-ecru-900">1. 共有する画面をセット</h2>
+              <h2 class="text-xl font-bold tracking-tight text-ecru-900">1. 共有する画面をセット</h2>
             </div>
 
-            <!-- 画面共有の画質/FPS設定 -->
             <div class="flex items-center gap-2 glass-subpanel px-3 py-1.5 rounded-xl">
               <label for="screen-quality" class="text-xs text-ecru-700 font-medium">画質:</label>
               <select id="screen-quality" class="bg-transparent text-xs text-ecru-900 font-bold focus:outline-none cursor-pointer">
-                <option value="1080p60">1080p / 60fps (滑らか)</option>
-                <option value="1080p30" selected>1080p / 30fps (標準)</option>
-                <option value="720p30">720p / 30fps (軽量)</option>
+                <option value="1080p60">1080p / 60fps</option>
+                <option value="1080p30" selected>1080p / 30fps</option>
+                <option value="720p30">720p / 30fps</option>
               </select>
             </div>
           </div>
 
-          <!-- プレビューモニター -->
-          <div class="relative aspect-video w-full rounded-2xl overflow-hidden bg-ecru-900 border border-white/60 shadow-inner flex items-center justify-center group">
+          <div class="relative aspect-video w-full rounded-2xl overflow-hidden bg-ecru-900 border border-white/60 shadow-inner flex items-center justify-center">
             <video id="lobby-preview-video" autoplay muted playsinline class="w-full h-full video-contain hidden"></video>
 
-            <!-- 未選択時のプレースホルダー -->
             <div id="lobby-placeholder" class="text-center p-6 max-w-md">
-              <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-ecru-200">
-                <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-ecru-200">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                 </svg>
               </div>
-              <p class="text-ecru-50 font-semibold text-base mb-1">共有する画面またはウィンドウを選択</p>
+              <p class="text-ecru-50 font-semibold text-sm mb-1">共有する画面またはウィンドウを選択</p>
               <p class="text-ecru-300 text-xs leading-relaxed">
-                先に画面共有を選んでおくと、相手が参加した瞬間に高画質な画面共有が即座に開始されます（通話中の切替も可能）。
+                先に画面共有を選んでおくと、相手が参加した瞬間に画面共有が始まります。
               </p>
             </div>
 
-            <!-- プレビュー中のステータスラベル -->
             <div id="lobby-source-badge" class="hidden absolute top-3 left-3 px-3 py-1 rounded-full bg-ecru-900/75 backdrop-blur-md border border-white/20 text-xs font-medium text-ecru-50 flex items-center gap-2">
               <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
               <span id="lobby-source-label">画面共有スタンバイ中</span>
             </div>
           </div>
 
-          <!-- ロビーメディア選択ボタン群 -->
           <div class="mt-4 flex flex-wrap items-center gap-2.5">
-            <button id="btn-lobby-screen" onclick="prepareScreenShare()" class="flex-1 min-w-[170px] flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-accent-500 to-accent-600 hover:opacity-95 text-white font-semibold text-sm shadow-lg shadow-accent-500/20 transition cursor-pointer">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-              </svg>
+            <button id="btn-lobby-screen" onclick="prepareScreenShare()" class="flex-1 min-w-[160px] flex items-center justify-center gap-2 px-4 py-3 rounded-2xl bg-gradient-to-r from-accent-500 to-accent-600 hover:opacity-95 text-white font-semibold text-sm shadow-lg shadow-accent-500/20 transition cursor-pointer">
               <span>画面共有をセット</span>
             </button>
-
-            <button id="btn-lobby-cam" onclick="prepareCamera()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl glass-btn text-ecru-900 font-semibold text-sm cursor-pointer">
-              <svg class="w-4 h-4 text-accent-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-              </svg>
-              <span>カメラ</span>
+            <button id="btn-lobby-cam" onclick="prepareCamera()" class="px-4 py-3 rounded-2xl glass-btn text-ecru-900 font-semibold text-sm cursor-pointer">
+              カメラ
             </button>
-
-            <button id="btn-lobby-mic" onclick="toggleLobbyMic()" class="flex items-center justify-center gap-2 px-4 py-3 rounded-2xl glass-btn text-ecru-900 font-semibold text-sm cursor-pointer">
-              <svg id="lobby-mic-icon" class="w-4 h-4 text-accent-sage" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-              </svg>
+            <button id="btn-lobby-mic" onclick="toggleLobbyMic()" class="px-4 py-3 rounded-2xl glass-btn text-ecru-900 font-semibold text-sm cursor-pointer">
               <span id="lobby-mic-label">マイクON</span>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- 右側：招待QRコード＆直結応答受け取りパネル (5カラム) -->
-      <div class="lg:col-span-5 flex flex-col gap-4">
+      <!-- 右側：粗く読み取りやすい大型QRコード＆直結応答受け取りパネル -->
+      <div class="lg:col-span-6 flex flex-col gap-4">
         <div class="glass-panel rounded-[2rem] p-6 sm:p-7">
-          <h2 class="text-lg font-bold text-ecru-900 mb-1">2. 相手を招待して接続</h2>
-          <p class="text-xs text-ecru-700 mb-4">別スマホ・別PCのカメラで下のQRコードを読み取ってもらってください。</p>
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-lg font-bold text-ecru-900">2. 相手を招待して接続</h2>
+            <span id="host-offer-status" class="text-[11px] text-accent-sage font-bold">軽量QR生成中...</span>
+          </div>
+          <p class="text-xs text-ecru-700 mb-4">別スマホ・別PCのカメラで下のQRコードを読み取ってください（タップで拡大）。</p>
 
-          <!-- QRコード表示ボックス -->
-          <div class="p-4 rounded-2xl glass-subpanel flex flex-col sm:flex-row items-center gap-4 mb-4">
-            <div id="host-qrcode-box" class="bg-white p-2.5 rounded-2xl shadow-sm border border-ecru-200 shrink-0 flex items-center justify-center w-[156px] h-[156px]">
-              <!-- 別スマホ・別PC直結用QRコードがJSで描画される -->
+          <!-- QRコード表示ボックス（大型＆圧縮データで粗いドットを実現） -->
+          <div class="p-4 sm:p-5 rounded-2xl glass-subpanel flex flex-col sm:flex-row items-center gap-5 mb-4">
+            <div onclick="openQrZoomModal('host')" title="クリックでQRコードを全画面拡大" class="cursor-pointer group relative bg-white p-3 rounded-2xl shadow-md border border-ecru-200 shrink-0 flex items-center justify-center w-[210px] h-[210px]">
+              <div id="host-qrcode-box" class="w-full h-full flex items-center justify-center"></div>
+              <span class="absolute bottom-1.5 right-1.5 px-2 py-0.5 rounded bg-ecru-900/80 text-white text-[10px] font-bold opacity-85 group-hover:opacity-100">
+                🔍 拡大
+              </span>
             </div>
-            <div class="flex-1 text-center sm:text-left space-y-2">
-              <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-accent-500/10 text-accent-600 text-[10px] font-bold">
-                別スマホ・別PC 標準直結モード
+
+            <div class="flex-1 text-center sm:text-left space-y-2.5">
+              <div class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-accent-500/10 text-accent-600 text-[10px] font-bold">
+                高速スキャン軽量QR (圧縮SDP)
               </div>
-              <p class="text-xs font-bold text-ecru-900">1. このQRを相手のスマホ・PCで読み取る</p>
+              <p class="text-xs font-bold text-ecru-900">1. このQRを相手の端末で読み取る</p>
               <p class="text-[11px] text-ecru-700 leading-relaxed">
-                公開URL (<span class="font-mono text-ecru-900">kohki-test.vercel.app/call</span>) の直結データ入りQRです。相手が読み取ると「応答QR」が出るので、下のボタンで読み取って完了です！
+                相手が読み取ると「応答QR」が出るので、下の緑ボタンで相手の画面を読み取って接続完了です！
               </p>
-              <div class="flex flex-wrap justify-center sm:justify-start gap-2 pt-1">
-                <button onclick="copyHostOfferCode()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent-500 hover:bg-accent-600 text-white text-[11px] font-bold shadow-sm transition cursor-pointer">
-                  <span>直結招待URL/コードをコピー</span>
-                </button>
-                <button onclick="openHostAnswerScanner()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent-sage hover:opacity-95 text-white text-[11px] font-bold shadow-sm transition cursor-pointer">
+              <div class="flex flex-col gap-2 pt-1">
+                <button onclick="openHostAnswerScanner()" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-accent-sage hover:opacity-95 text-white text-xs font-bold shadow-sm transition cursor-pointer">
                   <span>2. 相手の応答QRを読み取る</span>
+                </button>
+                <button onclick="copyHostOfferCode()" class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl glass-btn text-ecru-900 text-[11px] font-bold transition cursor-pointer">
+                  <span>招待URL / コードをコピー</span>
                 </button>
               </div>
             </div>
@@ -568,12 +562,8 @@
 
           <!-- ホスト側：相手の応答QRスキャン＆コード貼付エリア -->
           <div id="host-answer-panel" class="p-4 rounded-2xl glass-subpanel space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-ecru-800">相手の応答を受け取って接続確定</span>
-              <span id="host-offer-status" class="text-[11px] text-accent-sage font-bold">直結QR準備完了</span>
-            </div>
+            <span class="block text-xs font-bold text-ecru-800">相手の応答を受け取って接続確定</span>
 
-            <!-- ホスト用応答QRカメラスキャナー -->
             <div id="host-qr-reader-wrap" class="hidden relative w-full max-w-[240px] mx-auto aspect-square bg-ecru-900 rounded-2xl overflow-hidden border border-white">
               <video id="host-qr-video" playsinline muted class="w-full h-full object-cover"></video>
               <button onclick="stopHostAnswerScanner()" class="absolute bottom-2 right-2 px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[10px] font-bold">停止</button>
@@ -589,9 +579,9 @@
           </div>
 
           <!-- 同一ブラウザ別タブ用（サブ機能） -->
-          <details class="mt-4 p-3.5 rounded-2xl glass-subpanel group">
+          <details class="mt-3 p-3 rounded-2xl glass-subpanel group">
             <summary class="cursor-pointer list-none flex items-center justify-between text-[11px] font-bold text-ecru-700">
-              <span>同じPC内の別タブとテスト接続する場合 (ルーム番号: <span id="my-peer-id-label">------</span>)</span>
+              <span>同じPC内の別タブとテスト接続 (ルーム番号: <span id="my-peer-id-label">------</span>)</span>
               <span class="group-open:rotate-180 transition-transform">▼</span>
             </summary>
             <div class="pt-2.5 mt-2 border-t border-ecru-300/60 flex items-center gap-2">
@@ -604,7 +594,7 @@
     </section>
 
     <!-- =========================================================================
-         VIEW 1B: ルームに参加する画面 (別スマホ・別PCのQR読み取り・応答QR表示が標準)
+         VIEW 1B: ルームに参加する画面
          ========================================================================= -->
     <section id="join-view" class="hidden flex-1 max-w-2xl w-full mx-auto my-auto">
       <div class="glass-panel rounded-[2.25rem] p-6 sm:p-8 space-y-6">
@@ -616,7 +606,6 @@
             <h2 class="text-xl sm:text-2xl font-bold text-ecru-900">別スマホ・別PCのルームに参加</h2>
           </div>
 
-          <!-- タブ切替: QRスキャン / コード貼り付け -->
           <div class="flex p-1 rounded-2xl glass-subpanel">
             <button id="tab-qr-btn" onclick="switchJoinTab('qr')" class="px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition cursor-pointer">
               1. QR読み取り
@@ -627,8 +616,8 @@
           </div>
         </div>
 
-        <!-- ゲスト側：応答QRコード表示ボックス (ホストのQRを読み取った直後に自動表示) -->
-        <div id="guest-answer-box" class="hidden p-5 rounded-3xl bg-white/85 border-2 border-accent-500/40 shadow-lg space-y-4 text-center">
+        <!-- ゲスト側：応答QRコード表示ボックス（大型＆粗大ドット） -->
+        <div id="guest-answer-box" class="hidden p-5 rounded-3xl bg-white/90 border-2 border-accent-500/40 shadow-lg space-y-4 text-center">
           <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent-500/12 text-accent-600 text-xs font-bold">
             ✓ ホストの招待を読み取りました！
           </div>
@@ -636,29 +625,29 @@
             この「応答QRコード」をホスト側のカメラで見せてください
           </p>
           <div class="flex justify-center">
-            <div id="guest-answer-qr" class="bg-white p-3 rounded-2xl border border-ecru-200 shadow-sm inline-block"></div>
+            <div onclick="openQrZoomModal('guest')" title="クリックでQRコードを拡大" class="cursor-pointer bg-white p-3 rounded-2xl border border-ecru-200 shadow-sm w-[210px] h-[210px] flex items-center justify-center relative">
+              <div id="guest-answer-qr" class="w-full h-full flex items-center justify-center"></div>
+            </div>
           </div>
-          <p class="text-[11px] text-ecru-700">ホストが読み取ると自動で通話・画面共有が始まります。離れた場所にいる場合は下のコードを返信してください。</p>
+          <p class="text-[11px] text-ecru-700">ホストが読み取ると自動で通話・画面共有が始まります。</p>
           <div class="flex gap-2 max-w-md mx-auto">
             <input id="guest-answer-output" type="text" readonly class="flex-1 bg-ecru-50 border border-ecru-300 rounded-xl px-3 py-2 text-xs font-mono text-ecru-900" />
             <button onclick="copyGuestAnswerCode()" class="px-4 py-2 rounded-xl bg-accent-500 text-white text-xs font-bold shrink-0 cursor-pointer">応答コピー</button>
           </div>
         </div>
 
-        <!-- タブ1: QRコード読み取り (カメラリアルタイムスキャン + 画像ファイル読込) -->
+        <!-- タブ1: QRコード読み取り -->
         <div id="join-panel-qr" class="space-y-4">
           <div class="relative w-full max-w-sm mx-auto aspect-square bg-ecru-900 rounded-3xl overflow-hidden border-2 border-white/80 shadow-inner flex flex-col items-center justify-center">
             <video id="qr-scanner-video" playsinline muted class="w-full h-full object-cover hidden"></video>
             <canvas id="qr-scanner-canvas" class="hidden"></canvas>
 
-            <!-- スキャンガイド枠 -->
             <div id="qr-scanner-overlay" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
               <div class="w-56 h-56 border-2 border-accent-500 rounded-2xl relative shadow-[0_0_0_9999px_rgba(36,32,26,0.45)]">
                 <div class="w-full h-0.5 bg-accent-500 shadow-[0_0_8px_#C86D51] qr-scan-laser"></div>
               </div>
             </div>
 
-            <!-- カメラ停止中の案内 -->
             <div id="qr-scanner-placeholder" class="p-6 text-center space-y-4">
               <div class="w-16 h-16 mx-auto rounded-2xl bg-white/10 border border-white/20 flex items-center justify-center text-ecru-200">
                 <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -676,15 +665,11 @@
             </div>
           </div>
 
-          <!-- スキャン停止ボタン & 画像ファイルからのQR読み取り -->
           <div class="flex flex-wrap items-center justify-center gap-3">
             <button id="stop-qr-cam-btn" onclick="stopQrCameraScanner()" class="hidden px-4 py-2 rounded-full glass-btn text-xs font-bold text-rose-700 cursor-pointer">
               カメラを停止
             </button>
             <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-full glass-btn text-xs font-bold text-ecru-900">
-              <svg class="w-4 h-4 text-accent-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
               <span>スクショ画像からQR読取</span>
               <input type="file" accept="image/*" onchange="decodeQrFromImageFile(event)" class="hidden" />
             </label>
@@ -697,13 +682,12 @@
             <label for="guest-offer-input" class="block text-xs font-bold text-ecru-900">
               ホストから送られた招待URL または 直結コードを貼り付け
             </label>
-            <textarea id="guest-offer-input" rows="3" placeholder="https://kohki-test.vercel.app/call?offer=... または招待コードを貼り付け" oninput="autoProcessGuestOffer(this)" class="w-full bg-white/95 border border-ecru-300 focus:border-accent-500 rounded-xl p-3 text-xs font-mono text-ecru-900 focus:outline-none"></textarea>
+            <textarea id="guest-offer-input" rows="3" placeholder="https://kohki-test.vercel.app/call/?o=... または招待コードを貼り付け" oninput="autoProcessGuestOffer(this)" class="w-full bg-white/95 border border-ecru-300 focus:border-accent-500 rounded-xl p-3 text-xs font-mono text-ecru-900 focus:outline-none"></textarea>
             <button onclick="processGuestOfferCode()" class="w-full py-3 rounded-xl bg-accent-sage hover:opacity-95 text-white text-xs font-bold shadow-md transition cursor-pointer">
               応答コード・QRを生成する
             </button>
           </div>
 
-          <!-- 同一PC別タブ用 -->
           <details class="p-3.5 rounded-2xl glass-subpanel">
             <summary class="cursor-pointer list-none text-[11px] font-bold text-ecru-700">同じPC内の別タブと繋ぐ（6桁番号入力） ▼</summary>
             <div class="pt-2.5 mt-2 border-t border-ecru-300/60 flex gap-2">
@@ -713,12 +697,11 @@
           </details>
         </div>
 
-        <!-- 参加前のマイク・カメラ簡易トグル -->
         <div class="pt-3 border-t border-ecru-300/60 flex flex-wrap items-center justify-between gap-3">
           <span class="text-xs text-ecru-700 font-medium">参加時の初期設定:</span>
           <div class="flex items-center gap-2">
             <button onclick="toggleLobbyMic()" class="px-3.5 py-2 rounded-full glass-btn text-xs font-bold text-ecru-900 flex items-center gap-1.5 cursor-pointer">
-              <span id="join-mic-status">マイク: 待機</span>
+              <span id="join-mic-status">マイク: ON</span>
             </button>
             <button onclick="prepareCamera()" class="px-3.5 py-2 rounded-full glass-btn text-xs font-bold text-ecru-900 flex items-center gap-1.5 cursor-pointer">
               <span id="join-cam-status">カメラ: オフ</span>
@@ -729,48 +712,53 @@
     </section>
 
     <!-- =========================================================================
-         VIEW 2: ZOOM風 ミーティング会議画面 (忠実なUI＆機能再現)
+         VIEW 2: 本物そっくりの ZOOM 会議画面
          ========================================================================= -->
-    <section id="call-studio-view" class="hidden fixed inset-0 z-40 bg-zoom-bg text-white flex flex-col select-none">
+    <section id="call-studio-view" class="hidden fixed inset-0 z-40 bg-[#1A1A1A] text-white flex flex-col select-none">
 
-      <!-- Zoom上部ヘッダーバー -->
-      <div class="h-11 px-3 sm:px-4 flex items-center justify-between bg-zoom-bg/95 border-b border-white/10 shrink-0">
-        <!-- 左上：暗号化シールド情報 & 録画インジケーター -->
-        <div class="flex items-center gap-2.5">
-          <button onclick="toggleZoomPanel('security')" title="ミーティング情報・暗号化" class="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/15 text-emerald-400 text-xs font-medium transition cursor-pointer">
-            <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20">
+      <!-- Zoom上部トップバー -->
+      <div class="h-10 px-3 flex items-center justify-between bg-[#1A1A1A] shrink-0 z-20">
+        <!-- 左上：Zoom暗号化シールドアイコン ＋ ミーティング情報 -->
+        <div class="flex items-center gap-2">
+          <button onclick="toggleZoomPanel('security')" title="ミーティング情報" class="w-7 h-7 rounded bg-[#2B2B2B] hover:bg-[#383838] flex items-center justify-center text-[#23D160] transition cursor-pointer">
+            <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
               <path fill-rule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
             </svg>
-            <span class="hidden sm:inline text-white/90">Voton Call P2P</span>
           </button>
 
-          <!-- 通話タイマー -->
-          <span id="call-timer" class="text-xs font-mono text-white/75 bg-white/5 px-2 py-0.5 rounded">00:00</span>
+          <span id="call-timer" class="text-[11px] font-mono text-white/70 bg-[#2B2B2B] px-2 py-1 rounded">00:00</span>
 
-          <!-- レコーディング中バッジ -->
-          <div id="zoom-rec-badge" class="hidden flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-rose-600/25 border border-rose-500/40 text-xs font-medium text-rose-300">
-            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
-            <span>レコーディング中...</span>
+          <div id="zoom-rec-badge" class="hidden flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#2B2B2B] text-[11px] font-medium text-white">
+            <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+            <span>レコーディング中</span>
           </div>
         </div>
 
-        <!-- 中央：接続先表示 -->
-        <div class="hidden md:flex items-center gap-2 text-xs text-white/70">
-          <span id="connected-peer-label">接続先: ---</span>
+        <!-- 中央：Zoom 画面共有中のフローティンググリーンバー -->
+        <div id="zoom-sharing-top-pill" class="hidden sm:flex items-center rounded-lg overflow-hidden shadow-lg border border-white/10">
+          <div class="bg-[#23D160] text-[#111111] px-3.5 py-1 text-xs font-bold flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+            </svg>
+            <span>あなたの画面を共有しています</span>
+          </div>
+          <button onclick="stopSharingInZoom()" class="bg-[#E02828] hover:bg-red-600 text-white px-3 py-1 text-xs font-bold transition cursor-pointer">
+            共有の停止
+          </button>
         </div>
 
-        <!-- 右上：Zoom「表示」切替ボタン（スピーカービュー / ギャラリービュー / 全画面） -->
-        <div class="flex items-center gap-2">
-          <button onclick="swapStageStreams()" class="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/15 text-xs text-white/90 flex items-center gap-1 transition cursor-pointer">
-            <span>⇄ 入替</span>
+        <!-- 右上：Zoom「表示」切替ボタン（スピーカー / ギャラリー / 全画面） -->
+        <div class="flex items-center gap-1.5">
+          <button onclick="swapStageStreams()" class="px-2.5 py-1 rounded bg-[#2B2B2B] hover:bg-[#383838] text-[11px] font-medium text-white/90 transition cursor-pointer">
+            ⇄ 入替
           </button>
-          <button onclick="toggleGridMode()" id="btn-layout-mode" class="px-3 py-1 rounded-md bg-white/10 hover:bg-white/15 text-xs font-medium text-white flex items-center gap-1.5 transition cursor-pointer">
+          <button onclick="toggleGridMode()" id="btn-layout-mode" class="px-2.5 py-1 rounded bg-[#2B2B2B] hover:bg-[#383838] text-[11px] font-medium text-white flex items-center gap-1.5 transition cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
             </svg>
-            <span id="zoom-view-label">表示: ギャラリー</span>
+            <span id="zoom-view-label">表示</span>
           </button>
-          <button onclick="toggleFullscreenStage()" title="全画面表示" class="p-1.5 rounded-md bg-white/10 hover:bg-white/15 text-white/90 transition cursor-pointer">
+          <button onclick="toggleFullscreenStage()" title="全画面表示" class="p-1.5 rounded bg-[#2B2B2B] hover:bg-[#383838] text-white/90 transition cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
             </svg>
@@ -778,27 +766,24 @@
         </div>
       </div>
 
-      <!-- Zoom メインビデオエリア ＋ 右サイドパネル（チャット / 参加者） -->
+      <!-- Zoom メインステージ ＋ 右サイドバー -->
       <div class="flex-1 flex overflow-hidden relative">
-        <!-- ビデオステージ本体 -->
-        <div id="video-stage-container" class="flex-1 relative bg-zoom-bg p-2 sm:p-3 flex items-center justify-center overflow-hidden">
-          <!-- メインスピーカー / 画面共有タイル -->
-          <div id="primary-tile-box" class="relative w-full h-full rounded-xl overflow-hidden bg-zoom-tile zoom-speaker-ring flex items-center justify-center">
+        <div id="video-stage-container" class="flex-1 relative bg-[#1A1A1A] p-2 sm:p-3 flex items-center justify-center overflow-hidden">
+          <!-- メインタイル -->
+          <div id="primary-tile-box" class="relative w-full h-full rounded-lg overflow-hidden bg-[#262626] zoom-speaker-ring flex items-center justify-center">
             <video id="primary-stage-video" autoplay playsinline class="w-full h-full video-contain"></video>
 
-            <!-- Zoom左下ネームプレート -->
-            <div class="absolute bottom-3 left-3 px-2.5 py-1 rounded bg-black/65 backdrop-blur-sm text-xs font-medium text-white flex items-center gap-1.5">
-              <span id="primary-stage-dot" class="w-2 h-2 rounded-full bg-zoom-green"></span>
-              <span id="primary-stage-label">相手 (スピーカー)</span>
+            <!-- Zoom左下角丸黒ネームラベル -->
+            <div class="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded bg-black/70 text-xs font-medium text-white flex items-center gap-1.5">
+              <span id="primary-stage-label">参加パートナー</span>
             </div>
           </div>
 
-          <!-- サブ映像タイル (スピーカービュー時は右上サムネイル、ギャラリービュー時は均等2分割) -->
-          <div id="pip-wrapper" onclick="swapStageStreams()" title="クリックでメイン表示と入れ替え" class="cursor-pointer group absolute top-4 right-4 w-44 sm:w-60 aspect-video rounded-xl overflow-hidden bg-zoom-tile border border-white/20 shadow-2xl transition-all hover:border-zoom-green">
+          <!-- サブ映像タイル -->
+          <div id="pip-wrapper" onclick="swapStageStreams()" title="クリックでピン留め・拡大" class="cursor-pointer group absolute top-4 right-4 w-44 sm:w-60 aspect-video rounded-lg overflow-hidden bg-[#262626] border border-white/15 shadow-2xl transition-all hover:border-[#23D160]">
             <video id="secondary-pip-video" autoplay muted playsinline class="w-full h-full video-contain"></video>
 
-            <!-- Zoom左下ネームプレート（ミュートアイコン付き） -->
-            <div class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/70 text-[11px] font-medium text-white flex items-center gap-1.5">
+            <div class="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/75 text-[11px] font-medium text-white flex items-center gap-1.5">
               <span id="pip-mic-muted-icon" class="hidden text-rose-500">
                 <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3zM3 3l18 18" />
@@ -808,62 +793,58 @@
             </div>
 
             <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center text-xs font-semibold text-white">
-              ピン留め / 拡大
+              ピン留め
             </div>
           </div>
 
-          <!-- リアクション絵文字フロート表示レイヤー -->
           <div id="reaction-overlay-layer" class="pointer-events-none absolute inset-0 overflow-hidden"></div>
         </div>
 
-        <!-- Zoom 右サイドバー（チャット / 参加者切替） -->
+        <!-- Zoom 右サイドバー（チャット / 参加者） -->
         <aside id="zoom-side-panel" class="hidden w-full sm:w-80 bg-white text-gray-900 flex-col border-l border-gray-200 shrink-0 z-20">
-          <!-- サイドバー上部ヘッダー -->
           <div class="h-11 px-4 border-b border-gray-200 flex items-center justify-between bg-gray-50">
             <span id="zoom-side-title" class="text-xs font-bold text-gray-800">ミーティングチャット</span>
             <button onclick="closeZoomSidePanel()" class="text-gray-500 hover:text-gray-800 text-sm font-bold px-1.5 cursor-pointer">✕</button>
           </div>
 
-          <!-- 参加者リストビュー -->
           <div id="zoom-participants-content" class="hidden flex-1 p-3 overflow-y-auto space-y-2 text-xs">
-            <div class="flex items-center justify-between p-2.5 rounded-lg bg-gray-100">
+            <div class="flex items-center justify-between p-2.5 rounded-lg hover:bg-gray-100">
               <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-full bg-zoom-blue text-white font-bold flex items-center justify-center text-[11px]">自</div>
+                <div class="w-7 h-7 rounded-lg bg-[#0E71EB] text-white font-bold flex items-center justify-center text-[11px]">自</div>
                 <div>
                   <p class="font-bold text-gray-900">自分 (ホスト)</p>
-                  <p class="text-[10px] text-gray-500" id="participant-self-status">マイクON / 待機中</p>
+                  <p class="text-[10px] text-gray-500" id="participant-self-status">マイクON</p>
                 </div>
               </div>
-              <span class="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">接続中</span>
+              <span class="text-[10px] font-semibold text-gray-500">ホスト</span>
             </div>
 
-            <div class="flex items-center justify-between p-2.5 rounded-lg bg-gray-100">
+            <div class="flex items-center justify-between p-2.5 rounded-lg hover:bg-gray-100">
               <div class="flex items-center gap-2.5">
-                <div class="w-7 h-7 rounded-full bg-accent-500 text-white font-bold flex items-center justify-center text-[11px]">相</div>
+                <div class="w-7 h-7 rounded-lg bg-[#23D160] text-gray-900 font-bold flex items-center justify-center text-[11px]">相</div>
                 <div>
                   <p class="font-bold text-gray-900" id="participant-remote-name">参加パートナー</p>
-                  <p class="text-[10px] text-gray-500">P2P WebRTC 暗号化ストリーム</p>
+                  <p class="text-[10px] text-gray-500">P2P WebRTC 暗号化</p>
                 </div>
               </div>
-              <span class="text-[10px] font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">LIVE</span>
+              <span class="text-[10px] font-semibold text-emerald-600">接続中</span>
             </div>
           </div>
 
-          <!-- チャットビュー -->
           <div id="zoom-chat-content" class="flex-1 flex flex-col overflow-hidden">
             <div id="chat-messages" class="flex-1 p-3.5 overflow-y-auto space-y-2.5 text-xs bg-white">
               <div class="text-center text-gray-400 text-[11px] py-2">
-                全員宛てのP2Pダイレクトチャット（履歴はサーバーに保存されません）
+                全員宛てのチャット（P2P直通）
               </div>
             </div>
             <form onsubmit="sendChatMessage(event)" class="p-3 border-t border-gray-200 bg-gray-50 flex flex-col gap-2">
               <div class="flex items-center gap-1.5 text-[11px] text-gray-500">
                 <span>送信先:</span>
-                <span class="px-2 py-0.5 rounded bg-blue-50 text-zoom-blue font-semibold">全員 (P2P直通)</span>
+                <span class="px-2 py-0.5 rounded bg-blue-50 text-[#0E71EB] font-semibold">全員</span>
               </div>
               <div class="flex gap-1.5">
-                <input id="chat-input" type="text" placeholder="ここにメッセージを入力..." class="flex-1 bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-zoom-blue" />
-                <button type="submit" class="px-3.5 py-2 rounded-lg bg-zoom-blue hover:opacity-90 text-white text-xs font-bold transition cursor-pointer">
+                <input id="chat-input" type="text" placeholder="ここにメッセージを入力..." class="flex-1 bg-white border border-gray-300 rounded-lg px-3 py-2 text-xs text-gray-900 placeholder-gray-400 focus:outline-none focus:border-[#0E71EB]" />
+                <button type="submit" class="px-3.5 py-2 rounded-lg bg-[#0E71EB] hover:opacity-90 text-white text-xs font-bold transition cursor-pointer">
                   送信
                 </button>
               </div>
@@ -873,26 +854,26 @@
       </div>
 
       <!-- Zoom セキュリティポップオーバー -->
-      <div id="zoom-security-popover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-30 w-72 rounded-xl bg-zoom-bar border border-white/15 shadow-2xl p-3.5 text-xs space-y-2.5">
+      <div id="zoom-security-popover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-30 w-72 rounded-xl bg-[#242424] border border-white/15 shadow-2xl p-3.5 text-xs space-y-2.5">
         <div class="flex items-center justify-between border-b border-white/10 pb-2">
-          <span class="font-bold text-white">セキュリティ設定</span>
+          <span class="font-bold text-white">セキュリティ</span>
           <button onclick="document.getElementById('zoom-security-popover').classList.add('hidden')" class="text-white/60 hover:text-white cursor-pointer">✕</button>
         </div>
         <label class="flex items-center justify-between cursor-pointer py-1">
-          <span class="text-white/90">画面共有を許可</span>
-          <input type="checkbox" checked class="accent-zoom-blue" />
+          <span class="text-white/90">画面の共有を許可</span>
+          <input type="checkbox" checked class="accent-[#0E71EB]" />
         </label>
         <label class="flex items-center justify-between cursor-pointer py-1">
-          <span class="text-white/90">P2Pチャットを許可</span>
-          <input type="checkbox" checked class="accent-zoom-blue" />
+          <span class="text-white/90">チャットを許可</span>
+          <input type="checkbox" checked class="accent-[#0E71EB]" />
         </label>
-        <div class="pt-1 border-t border-white/10 text-[11px] text-emerald-400 flex items-center gap-1.5">
-          <span>✓ DTLS-SRTP エンドツーエンド暗号化有効</span>
+        <div class="pt-1 border-t border-white/10 text-[11px] text-[#23D160]">
+          ✓ エンドツーエンド暗号化 (DTLS-SRTP)
         </div>
       </div>
 
       <!-- Zoom リアクション選択ポップオーバー -->
-      <div id="zoom-reactions-popover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-30 rounded-2xl bg-zoom-bar border border-white/15 shadow-2xl p-3 flex items-center gap-2">
+      <div id="zoom-reactions-popover" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 z-30 rounded-2xl bg-[#242424] border border-white/15 shadow-2xl p-3 flex items-center gap-2">
         <button onclick="triggerReaction('👏')" class="text-2xl hover:scale-125 transition p-1 cursor-pointer">👏</button>
         <button onclick="triggerReaction('👍')" class="text-2xl hover:scale-125 transition p-1 cursor-pointer">👍</button>
         <button onclick="triggerReaction('❤️')" class="text-2xl hover:scale-125 transition p-1 cursor-pointer">❤️</button>
@@ -903,38 +884,42 @@
       </div>
 
       <!-- =========================================================================
-           Zoom 下部コントロールツールバー (左: オーディオ/ビデオ, 中央: 主要機能, 右: 終了)
+           Zoom 下部コントロールバー (本物そっくりの配色・アイコン配置・^メニュー)
            ========================================================================= -->
-      <div class="h-16 sm:h-[68px] px-2 sm:px-5 bg-zoom-bar border-t border-white/10 flex items-center justify-between shrink-0 z-30">
+      <div class="h-16 px-2 sm:px-4 bg-[#1A1A1A] border-t border-white/10 flex items-center justify-between shrink-0 z-30">
 
-        <!-- 左ブロック: ミュート & ビデオの停止/開始 -->
+        <!-- 左ブロック: ミュート ^ & ビデオの停止 ^ -->
         <div class="flex items-center gap-1 sm:gap-2">
-          <button id="btn-call-mic" onclick="toggleCallMic()" class="flex flex-col items-center justify-center px-2.5 sm:px-3.5 py-1.5 rounded-lg hover:bg-white/10 text-white/90 transition cursor-pointer min-w-[60px]">
-            <svg id="zoom-mic-svg" class="w-5 h-5 mb-0.5 text-white" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
-            </svg>
-            <span id="call-mic-text" class="text-[10px] sm:text-[11px] font-medium">ミュート</span>
+          <button id="btn-call-mic" onclick="toggleCallMic()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-white/90 transition cursor-pointer">
+            <div class="flex flex-col items-center min-w-[52px]">
+              <svg id="zoom-mic-svg" class="w-5 h-5 mb-0.5 text-white" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+              </svg>
+              <span id="call-mic-text" class="text-[10px] font-medium">ミュート</span>
+            </div>
+            <span class="text-[9px] text-white/60 self-start mt-1">^</span>
           </button>
 
-          <button id="btn-call-cam" onclick="switchCallToCamera()" class="flex flex-col items-center justify-center px-2.5 sm:px-3.5 py-1.5 rounded-lg hover:bg-white/10 text-white/90 transition cursor-pointer min-w-[68px]">
-            <svg class="w-5 h-5 mb-0.5 text-white" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
-            </svg>
-            <span class="text-[10px] sm:text-[11px] font-medium">ビデオ開始</span>
+          <button id="btn-call-cam" onclick="switchCallToCamera()" class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-white/90 transition cursor-pointer">
+            <div class="flex flex-col items-center min-w-[58px]">
+              <svg class="w-5 h-5 mb-0.5 text-white" fill="none" stroke="currentColor" stroke-width="1.9" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+              </svg>
+              <span class="text-[10px] font-medium">ビデオ開始</span>
+            </div>
+            <span class="text-[9px] text-white/60 self-start mt-1">^</span>
           </button>
         </div>
 
         <!-- 中央ブロック: セキュリティ / 参加者 / チャット / 画面の共有(緑) / レコーディング / リアクション -->
         <div class="flex items-center gap-0.5 sm:gap-1.5 overflow-x-auto">
-          <!-- セキュリティ -->
           <button onclick="toggleZoomPanel('security')" class="hidden md:flex flex-col items-center justify-center px-3 py-1.5 rounded-lg hover:bg-white/10 text-white/90 transition cursor-pointer">
             <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
             </svg>
-            <span class="text-[11px] font-medium">セキュリティ</span>
+            <span class="text-[10px] font-medium">セキュリティ</span>
           </button>
 
-          <!-- 参加者 -->
           <button onclick="toggleZoomSideTab('participants')" class="flex flex-col items-center justify-center px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-white/10 text-white/90 transition cursor-pointer relative">
             <div class="relative">
               <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
@@ -942,48 +927,48 @@
               </svg>
               <span class="absolute -top-1 -right-2.5 text-[10px] font-bold text-white/80">2</span>
             </div>
-            <span class="text-[10px] sm:text-[11px] font-medium">参加者</span>
+            <span class="text-[10px] font-medium">参加者</span>
           </button>
 
-          <!-- チャット -->
           <button onclick="toggleZoomSideTab('chat')" class="flex flex-col items-center justify-center px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-white/10 text-white/90 transition cursor-pointer">
             <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
             </svg>
-            <span class="text-[10px] sm:text-[11px] font-medium">チャット</span>
+            <span class="text-[10px] font-medium">チャット</span>
           </button>
 
           <!-- Zoom象徴の緑色「画面の共有」ボタン -->
-          <button id="btn-call-screen" onclick="switchCallToScreen()" class="flex flex-col items-center justify-center px-3 sm:px-4 py-1.5 rounded-lg hover:bg-white/10 text-zoom-green transition cursor-pointer">
-            <div class="w-6 h-5 mb-0.5 rounded bg-zoom-green text-zoom-bg flex items-center justify-center shadow-sm">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.6" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
-              </svg>
+          <button id="btn-call-screen" onclick="switchCallToScreen()" class="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 rounded-lg hover:bg-white/10 text-[#23D160] transition cursor-pointer">
+            <div class="flex flex-col items-center">
+              <div class="w-6 h-5 mb-0.5 rounded bg-[#23D160] text-[#1A1A1A] flex items-center justify-center">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.8" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                </svg>
+              </div>
+              <span id="call-screen-btn-text" class="text-[10px] font-bold">画面の共有</span>
             </div>
-            <span id="call-screen-btn-text" class="text-[10px] sm:text-[11px] font-bold">画面の共有</span>
+            <span class="text-[9px] text-white/60 self-start mt-1">^</span>
           </button>
 
-          <!-- レコーディング -->
           <button id="btn-zoom-record" onclick="toggleZoomRecording()" class="hidden sm:flex flex-col items-center justify-center px-3 py-1.5 rounded-lg hover:bg-white/10 text-white/90 transition cursor-pointer">
             <svg id="zoom-rec-icon" class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="9" />
               <circle cx="12" cy="12" r="3.5" fill="currentColor" />
             </svg>
-            <span id="zoom-rec-label" class="text-[11px] font-medium">レコーディング</span>
+            <span id="zoom-rec-label" class="text-[10px] font-medium">レコーディング</span>
           </button>
 
-          <!-- リアクション -->
           <button onclick="toggleZoomPanel('reactions')" class="flex flex-col items-center justify-center px-2.5 sm:px-3 py-1.5 rounded-lg hover:bg-white/10 text-white/90 transition cursor-pointer">
             <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <span class="text-[10px] sm:text-[11px] font-medium">リアクション</span>
+            <span class="text-[10px] font-medium">リアクション</span>
           </button>
         </div>
 
         <!-- 右ブロック: Zoom赤い「終了」ボタン -->
         <div class="flex items-center">
-          <button onclick="endCall()" class="px-4 sm:px-5 py-2 rounded-lg bg-zoom-red hover:bg-red-600 text-white font-bold text-xs sm:text-sm transition cursor-pointer shadow-sm">
+          <button onclick="endCall()" class="px-4 py-1.5 rounded-lg bg-[#E02828] hover:bg-red-600 text-white font-bold text-xs transition cursor-pointer">
             終了
           </button>
         </div>
@@ -992,11 +977,115 @@
   </main>
 
   <!-- =========================================================================
-       P2P WebRTC エンジン & Zoom風会議UI & オフラインダウンロード制御
+       P2P WebRTC エンジン & 超軽量SDPコンパクター & Zoom UI & オフライン制御
        ========================================================================= -->
   <script>
-    const PUBLIC_APP_URL = 'https://kohki-test.vercel.app/call';
+    const PUBLIC_APP_URL = 'https://kohki-test.vercel.app/call/';
     const OFFLINE_CACHE_NAME = 'voton-call-offline-v2';
+
+    // =========================================================================
+    // 超軽量SDPコンパクター（QRコードを粗く大きくしてカメラ一発読取を実現）
+    // 2,000文字超のフルSDPを約350文字の極小ペイロードへ圧縮・復元する
+    // =========================================================================
+    function compactSdpForQr(sessionDesc) {
+      const lines = sessionDesc.sdp.split(/\r?\n/);
+      let ufrag = '';
+      let pwd = '';
+      let fp = '';
+      const candidates = [];
+
+      for (const line of lines) {
+        if (!ufrag && line.startsWith('a=ice-ufrag:')) {
+          ufrag = line.slice('a=ice-ufrag:'.length).trim();
+        } else if (!pwd && line.startsWith('a=ice-pwd:')) {
+          pwd = line.slice('a=ice-pwd:'.length).trim();
+        } else if (!fp && line.startsWith('a=fingerprint:sha-256 ')) {
+          fp = line.slice('a=fingerprint:sha-256 '.length).trim();
+        } else if (line.startsWith('a=candidate:') && line.includes(' udp ')) {
+          // 接続に必要な host / srflx 候補のみ上位2つに絞って超軽量化
+          const parts = line.slice('a=candidate:'.length).split(' ');
+          if (parts.length >= 8 && (parts[7] === 'host' || parts[7] === 'srflx')) {
+            const ip = parts[4];
+            // IPv6の長い候補よりIPv4を優先しQRデータ量を最小化
+            if (!ip.includes(':') && candidates.length < 2) {
+              candidates.push(`${parts[0]}|${parts[2]}|${parts[3]}|${ip}|${parts[5]}|${parts[7]}`);
+            }
+          }
+        }
+      }
+
+      const payload = {
+        t: sessionDesc.type === 'offer' ? 'o' : 'a',
+        u: ufrag,
+        p: pwd,
+        f: fp,
+        c: candidates
+      };
+      return 'VC1.' + btoa(JSON.stringify(payload));
+    }
+
+    function expandCompactedSdp(rawString) {
+      if (!rawString.startsWith('VC1.')) {
+        // 旧フルJSON形式にも後方互換対応
+        return JSON.parse(decodeURIComponent(escape(atob(rawString))));
+      }
+      const data = JSON.parse(atob(rawString.slice(4)));
+      const type = data.t === 'o' ? 'offer' : 'answer';
+      const setupRole = type === 'offer' ? 'actpass' : 'active';
+
+      const candLines = (data.c || []).map(item => {
+        const [found, proto, prio, ip, port, typ] = item.split('|');
+        return `a=candidate:${found} 1 ${proto} ${prio} ${ip} ${port} typ ${typ}`;
+      });
+
+      const sdpLines = [
+        'v=0',
+        'o=- 4611731400430051336 2 IN IP4 127.0.0.1',
+        's=-',
+        't=0 0',
+        'a=group:BUNDLE 0 1 2',
+        'a=msid-semantic: WMS *',
+        // Audio m-line
+        'm=audio 9 UDP/TLS/RTP/SAVPF 111',
+        'c=IN IP4 0.0.0.0',
+        'a=rtcp:9 IN IP4 0.0.0.0',
+        `a=ice-ufrag:${data.u}`,
+        `a=ice-pwd:${data.p}`,
+        `a=fingerprint:sha-256 ${data.f}`,
+        `a=setup:${setupRole}`,
+        'a=mid:0',
+        'a=sendrecv',
+        'a=rtcp-mux',
+        'a=rtpmap:111 opus/48000/2',
+        ...candLines,
+        // Video m-line
+        'm=video 9 UDP/TLS/RTP/SAVPF 96',
+        'c=IN IP4 0.0.0.0',
+        'a=rtcp:9 IN IP4 0.0.0.0',
+        `a=ice-ufrag:${data.u}`,
+        `a=ice-pwd:${data.p}`,
+        `a=fingerprint:sha-256 ${data.f}`,
+        `a=setup:${setupRole}`,
+        'a=mid:1',
+        'a=sendrecv',
+        'a=rtcp-mux',
+        'a=rtpmap:96 VP8/90000',
+        ...candLines,
+        // DataChannel m-line
+        'm=application 9 UDP/DTLS/SCTP webrtc-datachannel',
+        'c=IN IP4 0.0.0.0',
+        `a=ice-ufrag:${data.u}`,
+        `a=ice-pwd:${data.p}`,
+        `a=fingerprint:sha-256 ${data.f}`,
+        `a=setup:${setupRole}`,
+        'a=mid:2',
+        'a=sctp-port:5000',
+        ...candLines,
+        ''
+      ];
+
+      return { type, sdp: sdpLines.join('\r\n') };
+    }
 
     // =========================================================================
     // 0. オンライン時の「今オフラインで使えるようにしますか？」確認＆ダウンロード処理
@@ -1011,14 +1100,12 @@
       }
 
       try {
-        // ブラウザのデフォルトスコープ（/call/ または ./）で安全に登録
         const swUrl = window.location.pathname.startsWith('/call') ? '/call/sw.js' : './sw.js';
         await navigator.serviceWorker.register(swUrl);
       } catch (e) {
         console.warn('ServiceWorker register skipped:', e);
       }
 
-      // すでにオフライン用キャッシュがダウンロード済みか確認
       const isAlreadyCached = await isAppCachedForOffline();
 
       if (headerBtn) {
@@ -1032,7 +1119,6 @@
         }
       }
 
-      // オンライン状態で、まだダウンロードされていなかったら確認ダイアログを表示
       if (navigator.onLine && !isAlreadyCached) {
         setTimeout(() => {
           document.getElementById('offline-prompt-modal').classList.remove('hidden');
@@ -1046,7 +1132,10 @@
         if (!cacheNames.includes(OFFLINE_CACHE_NAME)) return false;
         const cache = await caches.open(OFFLINE_CACHE_NAME);
         const currentPageUrl = window.location.origin + window.location.pathname;
-        const matchedPage = await cache.match(currentPageUrl, { ignoreSearch: true }) || await cache.match('/call', { ignoreSearch: true });
+        const matchedPage =
+          (await cache.match(currentPageUrl, { ignoreSearch: true })) ||
+          (await cache.match('/call/', { ignoreSearch: true })) ||
+          (await cache.match('/call', { ignoreSearch: true }));
         return Boolean(matchedPage);
       } catch (e) {
         return false;
@@ -1086,7 +1175,6 @@
       ];
 
       try {
-        // Service Worker の有効化を最大1.5秒だけ待機（スコープ不一致等でハングするのを防止）
         if ('serviceWorker' in navigator) {
           await Promise.race([
             navigator.serviceWorker.ready,
@@ -1096,7 +1184,6 @@
 
         const cache = await caches.open(OFFLINE_CACHE_NAME);
 
-        // 今表示しているHTMLドキュメント本体を確実にキャッシュへ保存（リロード時恐竜画面防止）
         try {
           const docRes = await fetch(currentUrl, { cache: 'reload' });
           if (docRes && docRes.ok) {
@@ -1106,7 +1193,6 @@
             await cache.put('/call/index.html', docRes.clone());
           }
         } catch (docErr) {
-          // ネットワーク再取得できない場合は現在のDOMからHTMLレスポンスを生成して保存
           const htmlBlob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], {
             type: 'text/html; charset=utf-8'
           });
@@ -1121,7 +1207,6 @@
         }
 
         let completed = 0;
-
         for (const assetUrl of assetsToCache) {
           try {
             const req = new Request(assetUrl, {
@@ -1131,22 +1216,18 @@
             if (res) {
               await cache.put(assetUrl, res);
             }
-          } catch (err) {
-            console.warn('Asset cache warning:', assetUrl, err);
-          }
+          } catch (err) {}
           completed++;
           const pct = Math.round((completed / assetsToCache.length) * 100);
           progressBar.style.width = `${pct}%`;
           progressPct.textContent = `${pct}%`;
         }
 
-        // Service Worker側にも即時アクティブ化を通知
         if (navigator.serviceWorker && navigator.serviceWorker.controller) {
           navigator.serviceWorker.controller.postMessage({ type: 'CACHE_ALL_ASSETS' });
         }
 
         progressLabel.textContent = 'ダウンロード完了！オフラインで使えます';
-
         const headerDot = document.getElementById('header-offline-dot');
         const headerLabel = document.getElementById('header-offline-label');
         if (headerDot) headerDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
@@ -1200,7 +1281,7 @@
     }
 
     // =========================================================================
-    // 2. 画面遷移制御: 選択画面 <-> ルーム作成 <-> ルーム参加
+    // 2. 画面遷移制御
     // =========================================================================
     function showChoiceView() {
       stopQrCameraScanner();
@@ -1250,25 +1331,54 @@
     }
 
     // =========================================================================
-    // 3. QRコード生成（ホスト側） & カメラ/画像読み取り（ゲスト側・ホスト側）
+    // 3. QRコード生成（粗大ドット＆拡大モーダル） & 読み取り
     // =========================================================================
+    let currentHostQrText = '';
+    let currentGuestQrText = '';
+
     function renderHostQrCode(offerCode) {
       const box = document.getElementById('host-qrcode-box');
       if (!box) return;
       box.innerHTML = '';
 
-      const inviteUrl = `${PUBLIC_APP_URL}?offer=${encodeURIComponent(offerCode)}`;
+      // 短縮パラメータ ?o= を使用してQR文字列長をさらに削減
+      const inviteUrl = `${PUBLIC_APP_URL}?o=${encodeURIComponent(offerCode)}`;
+      currentHostQrText = inviteUrl;
 
       if (typeof QRCode !== 'undefined') {
         new QRCode(box, {
           text: inviteUrl,
-          width: 136,
-          height: 136,
-          colorDark: '#24201A',
+          width: 186,
+          height: 186,
+          colorDark: '#111111',
           colorLight: '#FFFFFF',
           correctLevel: QRCode.CorrectLevel.L
         });
       }
+    }
+
+    function openQrZoomModal(who) {
+      const text = who === 'host' ? currentHostQrText : currentGuestQrText;
+      if (!text) return;
+      const modal = document.getElementById('qr-zoom-modal');
+      const container = document.getElementById('zoomed-qr-container');
+      container.innerHTML = '';
+      modal.classList.remove('hidden');
+
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(container, {
+          text,
+          width: 268,
+          height: 268,
+          colorDark: '#111111',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.L
+        });
+      }
+    }
+
+    function closeQrZoomModal() {
+      document.getElementById('qr-zoom-modal').classList.add('hidden');
     }
 
     let hostQrStream = null;
@@ -1330,14 +1440,14 @@
 
     function autoApplyHostAnswer(el) {
       const val = el.value.trim();
-      if (val.length > 80 && pc) {
+      if (val.length > 60 && pc) {
         applyHostAnswerCode();
       }
     }
 
     function autoProcessGuestOffer(el) {
       const val = el.value.trim();
-      if (val.length > 80) {
+      if (val.length > 60) {
         processGuestOfferCode();
       }
     }
@@ -1441,7 +1551,7 @@
             if (code && code.data) {
               handleDecodedQrPayload(code.data);
             } else {
-              showToast('画像からQRコードを検出できませんでした。別の画像をお試しください。', 'warn');
+              showToast('画像からQRコードを検出できませんでした。', 'warn');
             }
           }
         };
@@ -1458,7 +1568,7 @@
       try {
         if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
           const u = new URL(trimmed);
-          const off = u.searchParams.get('offer');
+          const off = u.searchParams.get('o') || u.searchParams.get('offer');
           const rm = u.searchParams.get('room');
           if (off) {
             offerPayload = off;
@@ -1472,7 +1582,7 @@
         }
       } catch (e) {}
 
-      if (offerPayload.startsWith('eyJ')) {
+      if (offerPayload.startsWith('VC1.') || offerPayload.startsWith('eyJ')) {
         stopQrCameraScanner();
         document.getElementById('guest-offer-input').value = offerPayload;
         processGuestOfferCode();
@@ -1480,20 +1590,18 @@
       }
 
       const extracted = extractRoomIdOrUrl(trimmed);
-      showToast(`QRコードを読み取りました: ${extracted}`, 'success');
       switchJoinTab('code');
       document.getElementById('remote-peer-id-input').value = extracted;
       initiateCall();
     }
 
     // =========================================================================
-    // 4. WebRTC ピア接続 & シグナリング (現在の接続ロジックをそのまま保持)
+    // 4. WebRTC ピア接続 & シグナリング
     // =========================================================================
     const RTC_CONFIG = {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        { urls: 'stun:stun2.l.google.com:19302' }
+        { urls: 'stun:stun1.l.google.com:19302' }
       ]
     };
 
@@ -1582,7 +1690,7 @@
       }
 
       const params = new URLSearchParams(window.location.search);
-      const targetOffer = params.get('offer');
+      const targetOffer = params.get('o') || params.get('offer');
       const targetRoom = params.get('room');
 
       if (targetOffer) {
@@ -1592,7 +1700,6 @@
       } else if (targetRoom && targetRoom !== myPeerId) {
         enterJoinRoomMode('code');
         document.getElementById('remote-peer-id-input').value = targetRoom;
-        showToast(`招待リンクのルーム (${targetRoom}) へ自動接続します...`, 'info');
         setTimeout(() => initiateCall(), 500);
       }
     }
@@ -1626,7 +1733,7 @@
         displayStream.getVideoTracks()[0].onended = () => {
           showToast('画面共有が停止されました。', 'warn');
           if (!document.getElementById('call-studio-view').classList.contains('hidden')) {
-            switchCallToCamera();
+            stopSharingInZoom();
           } else {
             resetLobbyPreview();
           }
@@ -1694,15 +1801,10 @@
         localStream.getAudioTracks().forEach(t => { t.enabled = isMicEnabled; });
       }
       const label = document.getElementById('lobby-mic-label');
-      const icon = document.getElementById('lobby-mic-icon');
       const joinMic = document.getElementById('join-mic-status');
 
       if (label) label.textContent = isMicEnabled ? 'マイクON' : 'マイクOFF';
       if (joinMic) joinMic.textContent = isMicEnabled ? 'マイク: ON' : 'マイク: OFF';
-      if (icon) {
-        icon.classList.toggle('text-accent-sage', isMicEnabled);
-        icon.classList.toggle('text-rose-600', !isMicEnabled);
-      }
     }
 
     function createPeerConnection(targetId, isInitiator) {
@@ -1792,7 +1894,7 @@
       }
 
       if (!signalChannel) {
-        showToast('別スマホ・別PCとつなぐ場合はQR読み取りまたは招待URL貼り付けをご利用ください。', 'warn');
+        showToast('別スマホ・別PCとつなぐ場合はQR読み取りをご利用ください。', 'warn');
         return;
       }
 
@@ -1809,7 +1911,7 @@
           clearInterval(callRetryTimer);
           callRetryTimer = null;
           updateConnectionStatus('ready', `ルーム番号: ${myPeerId}`);
-          showToast('相手が見つかりませんでした。別端末の場合はQR直結をご利用ください。', 'warn');
+          showToast('相手が見つかりませんでした。', 'warn');
           return;
         }
         signalChannel.postMessage({ type: 'ping', from: myPeerId, to: targetId });
@@ -1832,7 +1934,6 @@
 
       enterStudioView(targetId);
       replayHeaderMorph();
-      showToast(`ルーム (${targetId}) に接続しました！`, 'success');
     }
 
     async function handleIncomingOffer(fromId, sdp) {
@@ -1857,7 +1958,6 @@
 
       enterStudioView(fromId);
       replayHeaderMorph();
-      showToast(`ルーム (${fromId}) から参加がありました！`, 'success');
     }
 
     async function handleIncomingAnswer(sdp) {
@@ -1892,13 +1992,13 @@
           }
         };
         peerConn.addEventListener('icegatheringstatechange', check);
-        setTimeout(resolve, 2200);
+        setTimeout(resolve, 1800);
       });
     }
 
     async function createManualOffer() {
       const statusEl = document.getElementById('host-offer-status');
-      if (statusEl) statusEl.textContent = '直結QRを生成中...';
+      if (statusEl) statusEl.textContent = '軽量QRを生成中...';
 
       await prepareDefaultStreamIfEmpty();
       createPeerConnection('direct-peer', true);
@@ -1906,18 +2006,18 @@
       await pc.setLocalDescription(offer);
       await waitForIceGatheringComplete(pc);
 
-      const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
-      document.getElementById('host-offer-output').value = encoded;
-      renderHostQrCode(encoded);
+      const compacted = compactSdpForQr(pc.localDescription);
+      document.getElementById('host-offer-output').value = compacted;
+      renderHostQrCode(compacted);
 
-      if (statusEl) statusEl.textContent = 'QR準備完了（スキャン待ち）';
+      if (statusEl) statusEl.textContent = '軽量QR準備完了（スキャン待ち）';
     }
 
     function copyHostOfferCode() {
       const val = document.getElementById('host-offer-output').value;
       if (val) {
-        const shareUrl = `${PUBLIC_APP_URL}?offer=${encodeURIComponent(val)}`;
-        copyTextFallback(shareUrl, '別スマホ・PC用の直結招待URLをコピーしました！');
+        const shareUrl = `${PUBLIC_APP_URL}?o=${encodeURIComponent(val)}`;
+        copyTextFallback(shareUrl, '直結招待URLをコピーしました！');
       }
     }
 
@@ -1930,12 +2030,13 @@
       try {
         if (raw.startsWith('http://') || raw.startsWith('https://')) {
           const u = new URL(raw);
-          if (u.searchParams.get('answer')) raw = u.searchParams.get('answer');
+          if (u.searchParams.get('a')) raw = u.searchParams.get('a');
+          else if (u.searchParams.get('answer')) raw = u.searchParams.get('answer');
         }
       } catch (e) {}
 
       try {
-        const desc = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        const desc = expandCompactedSdp(raw);
         await pc.setRemoteDescription(new RTCSessionDescription(desc));
         enterStudioView('別デバイスP2P直結');
         replayHeaderMorph();
@@ -1954,12 +2055,13 @@
       try {
         if (raw.startsWith('http://') || raw.startsWith('https://')) {
           const u = new URL(raw);
-          if (u.searchParams.get('offer')) raw = u.searchParams.get('offer');
+          const off = u.searchParams.get('o') || u.searchParams.get('offer');
+          if (off) raw = off;
         }
       } catch (e) {}
 
       try {
-        const desc = JSON.parse(decodeURIComponent(escape(atob(raw))));
+        const desc = expandCompactedSdp(raw);
         if (desc.type !== 'offer') {
           showToast('招待コード(Offer)の形式ではありません。', 'error');
           return;
@@ -1971,18 +2073,19 @@
         await pc.setLocalDescription(answer);
         await waitForIceGatheringComplete(pc);
 
-        const encodedAnswer = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
+        const compactedAnswer = compactSdpForQr(pc.localDescription);
+        currentGuestQrText = compactedAnswer;
         document.getElementById('guest-answer-box').classList.remove('hidden');
-        document.getElementById('guest-answer-output').value = encodedAnswer;
+        document.getElementById('guest-answer-output').value = compactedAnswer;
 
         const answerQrEl = document.getElementById('guest-answer-qr');
         if (answerQrEl && typeof QRCode !== 'undefined') {
           answerQrEl.innerHTML = '';
           new QRCode(answerQrEl, {
-            text: encodedAnswer,
-            width: 168,
-            height: 168,
-            colorDark: '#24201A',
+            text: compactedAnswer,
+            width: 186,
+            height: 186,
+            colorDark: '#111111',
             colorLight: '#FFFFFF',
             correctLevel: QRCode.CorrectLevel.L
           });
@@ -1999,7 +2102,7 @@
     }
 
     // =========================================================================
-    // 5. Zoom会議画面の操作＆機能（画面共有・カメラ・ミュート・表示切替・録画・リアクション）
+    // 5. Zoom会議画面の操作＆機能
     // =========================================================================
     async function switchCallToScreen() {
       try {
@@ -2010,17 +2113,32 @@
         const newVideoTrack = displayStream.getVideoTracks()[0];
 
         newVideoTrack.onended = () => {
-          showToast('画面共有を終了しました。', 'info');
-          switchCallToCamera();
+          stopSharingInZoom();
         };
 
         await replaceActiveVideoTrack(newVideoTrack, 'screen');
-        showToast('画面共有を開始しました', 'success');
+        document.getElementById('zoom-sharing-top-pill').classList.remove('hidden');
+        document.getElementById('zoom-sharing-top-pill').classList.add('flex');
+        showToast('画面の共有を開始しました', 'success');
       } catch (err) {
         if (err.name !== 'NotAllowedError') {
           showToast('画面共有の切り替えに失敗しました。', 'error');
         }
       }
+    }
+
+    function stopSharingInZoom() {
+      document.getElementById('zoom-sharing-top-pill').classList.add('hidden');
+      document.getElementById('zoom-sharing-top-pill').classList.remove('flex');
+      if (localStream) {
+        localStream.getVideoTracks().forEach(t => {
+          t.stop();
+          localStream.removeTrack(t);
+        });
+      }
+      currentVideoSource = 'none';
+      refreshStageVideos();
+      showToast('画面共有を停止しました', 'info');
     }
 
     async function switchCallToCamera() {
@@ -2029,6 +2147,7 @@
           video: { width: { ideal: 1280 }, height: { ideal: 720 } }
         });
         const newVideoTrack = camStream.getVideoTracks()[0];
+        document.getElementById('zoom-sharing-top-pill').classList.add('hidden');
         await replaceActiveVideoTrack(newVideoTrack, 'camera');
         showToast('カメラ映像をオンにしました', 'success');
       } catch (err) {
@@ -2079,7 +2198,7 @@
         pipMuteIcon.classList.toggle('hidden', isMicEnabled);
       }
       if (selfStatus) {
-        selfStatus.textContent = isMicEnabled ? 'マイクON / 接続中' : 'ミュート中';
+        selfStatus.textContent = isMicEnabled ? 'マイクON' : 'ミュート中';
       }
     }
 
@@ -2093,15 +2212,16 @@
       document.getElementById('back-to-choice-btn').classList.add('hidden');
       document.getElementById('call-studio-view').classList.remove('hidden');
 
-      document.getElementById('connected-peer-label').textContent = `接続先: ${remoteId}`;
       const remoteNameEl = document.getElementById('participant-remote-name');
       if (remoteNameEl) remoteNameEl.textContent = remoteId;
 
-      updateConnectionStatus('connected', `接続中: ${remoteId}`);
-
-      if (currentVideoSource === 'screen' && !remoteStream) {
-        isSwapped = true;
+      if (currentVideoSource === 'screen') {
+        document.getElementById('zoom-sharing-top-pill').classList.remove('hidden');
+        document.getElementById('zoom-sharing-top-pill').classList.add('flex');
+        if (!remoteStream) isSwapped = true;
       }
+
+      updateConnectionStatus('connected', `接続中: ${remoteId}`);
       refreshStageVideos();
       startCallTimer();
     }
@@ -2115,7 +2235,7 @@
       if (!isSwapped) {
         primaryVideo.srcObject = remoteStream || localStream;
         primaryVideo.muted = !remoteStream;
-        primaryLabel.textContent = remoteStream ? '参加パートナー (スピーカー)' : '自分 (待機中)';
+        primaryLabel.textContent = remoteStream ? '参加パートナー' : '自分';
 
         secondaryVideo.srcObject = localStream;
         secondaryVideo.muted = true;
@@ -2123,7 +2243,7 @@
       } else {
         primaryVideo.srcObject = localStream;
         primaryVideo.muted = true;
-        primaryLabel.textContent = currentVideoSource === 'screen' ? '自分の画面共有' : '自分 (スピーカー)';
+        primaryLabel.textContent = currentVideoSource === 'screen' ? '自分の画面共有' : '自分';
 
         secondaryVideo.srcObject = remoteStream || localStream;
         secondaryVideo.muted = !remoteStream;
@@ -2145,33 +2265,30 @@
 
       if (isGridMode) {
         container.classList.remove('flex', 'items-center', 'justify-center');
-        container.classList.add('grid', 'grid-cols-1', 'md:grid-cols-2', 'gap-3');
+        container.classList.add('grid', 'grid-cols-1', 'md:grid-cols-2', 'gap-2.5');
         primaryBox.classList.remove('zoom-speaker-ring');
         pip.classList.remove('absolute', 'top-4', 'right-4', 'w-44', 'sm:w-60', 'aspect-video');
         pip.classList.add('relative', 'w-full', 'h-full');
-        label.textContent = '表示: スピーカー';
+        label.textContent = 'スピーカー';
       } else {
         container.classList.add('flex', 'items-center', 'justify-center');
-        container.classList.remove('grid', 'grid-cols-1', 'md:grid-cols-2', 'gap-3');
+        container.classList.remove('grid', 'grid-cols-1', 'md:grid-cols-2', 'gap-2.5');
         primaryBox.classList.add('zoom-speaker-ring');
         pip.classList.add('absolute', 'top-4', 'right-4', 'w-44', 'sm:w-60', 'aspect-video');
         pip.classList.remove('relative', 'w-full', 'h-full');
-        label.textContent = '表示: ギャラリー';
+        label.textContent = '表示';
       }
     }
 
     function toggleFullscreenStage() {
       const stage = document.getElementById('call-studio-view');
       if (!document.fullscreenElement) {
-        stage.requestFullscreen().catch(() => {
-          showToast('フルスクリーン表示がブロックされました。', 'warn');
-        });
+        stage.requestFullscreen().catch(() => {});
       } else {
         document.exitFullscreen();
       }
     }
 
-    // Zoom 右サイドバー（チャット / 参加者）開閉
     let activeZoomSideTab = null;
 
     function toggleZoomSideTab(tab) {
@@ -2207,7 +2324,6 @@
       activeZoomSideTab = null;
     }
 
-    // Zoom セキュリティ / リアクション ポップオーバー切替
     function toggleZoomPanel(type) {
       const secPop = document.getElementById('zoom-security-popover');
       const reactPop = document.getElementById('zoom-reactions-popover');
@@ -2220,7 +2336,6 @@
       }
     }
 
-    // リアクション絵文字フロート演出（相手にもDataChannel経由で送信）
     function triggerReaction(emoji, isRemote = false) {
       document.getElementById('zoom-reactions-popover').classList.add('hidden');
       const layer = document.getElementById('reaction-overlay-layer');
@@ -2238,7 +2353,6 @@
       }
     }
 
-    // Zoom ローカルレコーディング機能（MediaRecorderでWebM録画ダウンロード）
     let mediaRecorder = null;
     let recordedChunks = [];
 
@@ -2282,9 +2396,8 @@
         recBadge.classList.remove('hidden');
         recLabel.textContent = '録画停止';
         recIcon.classList.add('text-rose-500');
-        showToast('ミーティングのローカル録画を開始しました', 'info');
       } catch (e) {
-        showToast('このブラウザでは録画を開始できませんでした。', 'error');
+        showToast('録画を開始できませんでした。', 'error');
       }
     }
 
@@ -2332,7 +2445,7 @@
       const bubble = document.createElement('div');
       bubble.className = `max-w-[85%] px-3 py-2 rounded-xl break-words leading-relaxed ${
         isMine
-          ? 'bg-zoom-blue text-white'
+          ? 'bg-[#0E71EB] text-white'
           : 'bg-gray-100 text-gray-900'
       }`;
       bubble.textContent = text;
@@ -2371,7 +2484,7 @@
         document.execCommand('copy');
         showToast(successMsg, 'success');
       } catch (e) {
-        showToast('コピーに失敗しました。手動でコピーしてください。', 'error');
+        showToast('コピーに失敗しました。', 'error');
       }
       document.body.removeChild(temp);
     }
@@ -2424,6 +2537,7 @@
       isSwapped = false;
       stopCallTimer();
       closeZoomSidePanel();
+      document.getElementById('zoom-sharing-top-pill').classList.add('hidden');
       document.getElementById('call-studio-view').classList.add('hidden');
       document.getElementById('main-header').classList.remove('hidden');
       showChoiceView();
