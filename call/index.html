@@ -1011,7 +1011,10 @@
       }
 
       try {
-        await navigator.serviceWorker.register('./sw.js');
+        // /call と /call/ のどちらで開かれても確実に制御できるようスコープ指定で登録
+        const swUrl = window.location.pathname.startsWith('/call') ? '/call/sw.js' : './sw.js';
+        const swScope = window.location.pathname.startsWith('/call') ? '/call' : './';
+        await navigator.serviceWorker.register(swUrl, { scope: swScope });
       } catch (e) {
         console.warn('ServiceWorker register skipped:', e);
       }
@@ -1043,8 +1046,9 @@
         const cacheNames = await caches.keys();
         if (!cacheNames.includes(OFFLINE_CACHE_NAME)) return false;
         const cache = await caches.open(OFFLINE_CACHE_NAME);
-        const keys = await cache.keys();
-        return keys.length >= 2;
+        const currentPageUrl = window.location.origin + window.location.pathname;
+        const matchedPage = await cache.match(currentPageUrl, { ignoreSearch: true }) || await cache.match('/call', { ignoreSearch: true });
+        return Boolean(matchedPage);
       } catch (e) {
         return false;
       }
@@ -1068,23 +1072,58 @@
       actions.classList.add('hidden');
       progressWrap.classList.remove('hidden');
 
+      const currentUrl = window.location.origin + window.location.pathname;
+      const basePath = window.location.pathname.startsWith('/call') ? '/call' : '.';
+
       const assetsToCache = [
-        './',
-        './index.html',
-        './sw.js',
+        currentUrl,
+        `${basePath}`,
+        `${basePath}/`,
+        `${basePath}/index.html`,
+        `${basePath}/sw.js`,
         'https://cdn.tailwindcss.com',
         'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
         'https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js'
       ];
 
       try {
+        // Service Worker の有効化を確実に待つ
+        if ('serviceWorker' in navigator) {
+          await navigator.serviceWorker.ready;
+        }
+
         const cache = await caches.open(OFFLINE_CACHE_NAME);
+
+        // 今表示しているHTMLドキュメント本体を確実にキャッシュへ保存（リロード時恐竜画面防止）
+        try {
+          const docRes = await fetch(currentUrl, { cache: 'reload' });
+          if (docRes && docRes.ok) {
+            await cache.put(currentUrl, docRes.clone());
+            await cache.put('/call', docRes.clone());
+            await cache.put('/call/', docRes.clone());
+            await cache.put('/call/index.html', docRes.clone());
+          }
+        } catch (docErr) {
+          // ネットワーク再取得できない場合は現在のDOMからHTMLレスポンスを生成して保存
+          const htmlBlob = new Blob(['<!DOCTYPE html>\n' + document.documentElement.outerHTML], {
+            type: 'text/html; charset=utf-8'
+          });
+          const fallbackRes = new Response(htmlBlob, {
+            status: 200,
+            headers: { 'Content-Type': 'text/html; charset=utf-8' }
+          });
+          await cache.put(currentUrl, fallbackRes.clone());
+          await cache.put('/call', fallbackRes.clone());
+          await cache.put('/call/', fallbackRes.clone());
+          await cache.put('/call/index.html', fallbackRes.clone());
+        }
+
         let completed = 0;
 
         for (const assetUrl of assetsToCache) {
           try {
             const req = new Request(assetUrl, {
-              mode: assetUrl.startsWith('http') ? 'no-cors' : 'same-origin'
+              mode: assetUrl.startsWith('http') && !assetUrl.startsWith(window.location.origin) ? 'no-cors' : 'same-origin'
             });
             const res = await fetch(req);
             if (res) {
