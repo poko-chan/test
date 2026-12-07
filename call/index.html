@@ -376,87 +376,97 @@
 
           <!-- QRコード表示ボックス -->
           <div class="p-4 rounded-2xl glass-subpanel flex flex-col sm:flex-row items-center gap-4 mb-4">
-            <div id="host-qrcode-box" class="bg-white p-2.5 rounded-2xl shadow-sm border border-ecru-200 shrink-0 flex items-center justify-center w-[124px] h-[124px]">
+            <div id="host-qrcode-box" class="bg-white p-2.5 rounded-2xl shadow-sm border border-ecru-200 shrink-0 flex items-center justify-center w-[132px] h-[132px]">
               <!-- QRコードがJSで描画される -->
             </div>
             <div class="flex-1 text-center sm:text-left space-y-2">
-              <p class="text-xs font-bold text-ecru-900">招待用QRコード</p>
+              <p class="text-xs font-bold text-ecru-900">1. QRコードで一発参加</p>
               <p class="text-[11px] text-ecru-700 leading-relaxed">
-                相手のスマホやPCで「ルームに参加する」→「QR読み取り」からスキャンするとルームIDが自動入力されます。
+                相手の「ルームに参加する」画面でこのQRをかざすか、下の招待URLを送るだけで即接続します。
               </p>
-              <button onclick="copyInviteLink()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl glass-btn text-[11px] font-bold text-accent-600">
-                <span>招待URLをコピー</span>
+              <button onclick="copyInviteLink()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-accent-500 hover:bg-accent-600 text-white text-[11px] font-bold shadow-sm transition">
+                <span>招待URLをコピーして送る</span>
               </button>
             </div>
           </div>
 
-          <!-- 自分のルームID -->
+          <!-- 6桁のカンタンルーム番号 -->
           <div class="p-4 rounded-2xl glass-subpanel space-y-2.5">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-ecru-700">あなたのルームID（同ブラウザ別タブ用）</span>
-              <span class="text-[11px] text-accent-sage font-bold">着信待機中</span>
+              <span class="text-xs font-bold text-ecru-800">2. 6桁のルーム番号を伝える</span>
+              <span class="inline-flex items-center gap-1 text-[11px] text-accent-sage font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-accent-sage animate-ping"></span>
+                自動待機中
+              </span>
             </div>
             <div class="flex items-center gap-2">
-              <input id="my-peer-id-input" type="text" readonly value="生成中..." class="w-full bg-white/85 border border-ecru-300/80 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-ecru-900 focus:outline-none select-all" />
-              <button onclick="copyMyId()" class="px-4 py-2.5 rounded-xl glass-btn text-xs font-bold text-ecru-900 shrink-0 active:scale-95">
-                コピー
+              <input id="my-peer-id-input" type="text" readonly value="------" class="w-full bg-white/90 border border-ecru-300/90 rounded-xl px-4 py-3 text-xl font-display font-extrabold tracking-[0.28em] text-center text-ecru-900 focus:outline-none select-all" />
+              <button onclick="copyMyId()" class="px-4 py-3.5 rounded-xl glass-btn text-xs font-bold text-ecru-900 shrink-0 active:scale-95">
+                番号コピー
               </button>
             </div>
           </div>
 
-          <!-- 外部ネットワーク・別端末向け手動コード発行 -->
-          <div class="mt-4 p-4 rounded-2xl glass-subpanel space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold text-ecru-800">別端末・別ブラウザと直接繋ぐ場合</span>
-              <button onclick="createManualOffer()" class="px-3 py-1.5 rounded-full bg-accent-500 hover:bg-accent-600 text-white text-[11px] font-bold shadow-sm transition">
-                招待コード発行
+          <!-- 別端末・外部ネットワーク用のワンクリック直結QR / 1往復コード（折りたたみ） -->
+          <details class="mt-4 p-4 rounded-2xl glass-subpanel group">
+            <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-bold text-ecru-800">
+              <span>別スマホ・別PCと直接つなぐ（オフラインQRモード）</span>
+              <span class="text-[11px] text-accent-600 group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="pt-3 mt-2 border-t border-ecru-300/60 space-y-2.5">
+              <p class="text-[11px] text-ecru-700 leading-relaxed">
+                異なる端末同士でサーバーを一切使わず繋ぐ場合は、下のボタンで直結QRを発行し、相手の応答を読み込みます。
+              </p>
+              <button onclick="createManualOffer()" class="w-full py-2.5 rounded-xl bg-ecru-900 hover:bg-ecru-800 text-ecru-50 text-xs font-bold transition">
+                別端末用の直結招待コード・QRを発行
               </button>
-            </div>
-            <p class="text-[11px] text-ecru-700">
-              発行された招待コードを相手に送り、相手から返ってきた応答コードを下に貼るとサーバーレスで直結します。
-            </p>
-            <div id="host-sdp-area" class="hidden space-y-2 pt-1">
-              <div class="flex gap-1.5">
-                <input id="host-offer-output" type="text" readonly placeholder="招待コード..." class="flex-1 bg-white/90 border border-ecru-300 rounded-xl px-3 py-2 text-[11px] font-mono text-ecru-900" />
-                <button onclick="copyHostOfferCode()" class="px-3 py-2 rounded-xl glass-btn text-[11px] font-bold text-ecru-900">コピー</button>
+              <div id="host-sdp-area" class="hidden space-y-2.5 pt-2">
+                <div class="flex flex-col items-center bg-white p-3 rounded-xl border border-ecru-200">
+                  <div id="host-offer-qr"></div>
+                  <span class="text-[10px] text-ecru-600 mt-1.5">ゲスト側のQRスキャナーで読み取り可能</span>
+                </div>
+                <div class="flex gap-1.5">
+                  <input id="host-offer-output" type="text" readonly placeholder="招待コード..." class="flex-1 bg-white/90 border border-ecru-300 rounded-xl px-3 py-2 text-[11px] font-mono text-ecru-900" />
+                  <button onclick="copyHostOfferCode()" class="px-3 py-2 rounded-xl glass-btn text-[11px] font-bold text-ecru-900">コピー</button>
+                </div>
+                <div class="flex gap-1.5">
+                  <input id="host-answer-input" type="text" placeholder="相手の応答コードを貼り付け..." class="flex-1 bg-white/90 border border-ecru-300 rounded-xl px-3 py-2 text-[11px] font-mono text-ecru-900" />
+                  <button onclick="applyHostAnswerCode()" class="px-3 py-2 rounded-xl bg-accent-sage text-white text-[11px] font-bold">確定</button>
+                </div>
               </div>
-              <div class="flex gap-1.5">
-                <input id="host-answer-input" type="text" placeholder="相手からの応答コードを貼り付け..." class="flex-1 bg-white/90 border border-ecru-300 rounded-xl px-3 py-2 text-[11px] font-mono text-ecru-900" />
-                <button onclick="applyHostAnswerCode()" class="px-3 py-2 rounded-xl bg-ecru-900 text-white text-[11px] font-bold">接続</button>
-              </div>
             </div>
-          </div>
+          </details>
         </div>
       </div>
     </section>
 
     <!-- =========================================================================
-         VIEW 1B: ルームに参加する画面 (QRコード読み取り + コード/ID入力)
+         VIEW 1B: ルームに参加する画面 (QRコード読み取り + 6桁番号入力)
          ========================================================================= -->
-    <section id="join-view" class="hidden flex-1 max-w-3xl w-full mx-auto my-auto">
+    <section id="join-view" class="hidden flex-1 max-w-2xl w-full mx-auto my-auto">
       <div class="glass-panel rounded-[2.25rem] p-6 sm:p-8 space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-ecru-300/60 pb-4">
           <div>
             <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-bold tracking-wider uppercase bg-emerald-700/10 text-accent-sage border border-emerald-700/20 mb-1">
-              Join Room · Scan or Enter Code
+              Quick Join · QR or 6-Digit Room ID
             </span>
             <h2 class="text-xl sm:text-2xl font-bold text-ecru-900">ルームに参加する</h2>
           </div>
 
-          <!-- タブ切替: QR読み取り / コード・ID入力 -->
+          <!-- タブ切替: QR読み取り / 番号・コード入力 -->
           <div class="flex p-1 rounded-2xl glass-subpanel">
             <button id="tab-qr-btn" onclick="switchJoinTab('qr')" class="px-4 py-2 rounded-xl bg-white shadow-sm text-xs font-bold text-ecru-900 transition">
-              QRコード読み取り
+              QRスキャン
             </button>
             <button id="tab-code-btn" onclick="switchJoinTab('code')" class="px-4 py-2 rounded-xl text-xs font-semibold text-ecru-700 hover:text-ecru-900 transition">
-              ID・招待コード入力
+              6桁番号・コード入力
             </button>
           </div>
         </div>
 
         <!-- タブ1: QRコード読み取り (カメラリアルタイムスキャン + 画像ファイル読込) -->
         <div id="join-panel-qr" class="space-y-4">
-          <div class="relative w-full max-w-md mx-auto aspect-square bg-ecru-900 rounded-3xl overflow-hidden border-2 border-white/80 shadow-inner flex flex-col items-center justify-center">
+          <div class="relative w-full max-w-sm mx-auto aspect-square bg-ecru-900 rounded-3xl overflow-hidden border-2 border-white/80 shadow-inner flex flex-col items-center justify-center">
             <video id="qr-scanner-video" playsinline muted class="w-full h-full object-cover hidden"></video>
             <canvas id="qr-scanner-canvas" class="hidden"></canvas>
 
@@ -476,11 +486,11 @@
                 </svg>
               </div>
               <div>
-                <p class="text-sm font-bold text-ecru-50">カメラでQRコードをスキャン</p>
-                <p class="text-xs text-ecru-300 mt-1">ホストの画面に表示されたQRコードをかざしてください</p>
+                <p class="text-sm font-bold text-ecru-50">QRコードをかざして即参加</p>
+                <p class="text-xs text-ecru-300 mt-1">読み取り完了と同時に自動で接続が始まります</p>
               </div>
               <button onclick="startQrCameraScanner()" class="px-5 py-2.5 rounded-full bg-accent-500 hover:bg-accent-600 text-white text-xs font-bold shadow-lg transition">
-                カメラを起動して読み取る
+                カメラを起動する
               </button>
             </div>
           </div>
@@ -494,51 +504,54 @@
               <svg class="w-4 h-4 text-accent-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <span>QRコード画像を選択して読み取る</span>
+              <span>QR画像から読み取る</span>
               <input type="file" accept="image/*" onchange="decodeQrFromImageFile(event)" class="hidden" />
             </label>
           </div>
         </div>
 
-        <!-- タブ2: ルームID / 招待コード直接入力 -->
+        <!-- タブ2: 6桁ルーム番号 / 招待コード直接入力 -->
         <div id="join-panel-code" class="hidden space-y-5">
-          <!-- ルームID入力（同ブラウザ別タブ / 招待URL貼り付け対応） -->
+          <!-- 6桁ルーム番号入力 -->
           <div class="p-5 rounded-2xl glass-subpanel space-y-3">
             <label for="remote-peer-id-input" class="block text-xs font-bold text-ecru-900">
-              1. ルームID または 招待URL を入力して参加
+              ホストの6桁ルーム番号（または招待URL）を入力
             </label>
             <div class="flex flex-col sm:flex-row gap-2.5">
-              <input id="remote-peer-id-input" type="text" placeholder="例: voton-abc123 または招待URL" class="flex-1 bg-white/90 border border-ecru-300 focus:border-accent-500 rounded-xl px-4 py-3 text-sm font-mono text-ecru-900 placeholder-ecru-400 focus:outline-none" />
-              <button onclick="initiateCall()" class="px-6 py-3 rounded-xl bg-accent-sage hover:opacity-95 text-white text-sm font-bold shadow-lg shadow-emerald-900/15 transition shrink-0">
-                このルームに参加
+              <input id="remote-peer-id-input" type="text" placeholder="例: 482910" oninput="handleQuickRoomInput(this)" class="flex-1 bg-white/95 border border-ecru-300 focus:border-accent-500 rounded-xl px-4 py-3 text-lg font-display font-bold tracking-widest text-center sm:text-left text-ecru-900 placeholder-ecru-400 focus:outline-none" />
+              <button id="join-connect-btn" onclick="initiateCall()" class="px-6 py-3 rounded-xl bg-accent-sage hover:opacity-95 text-white text-sm font-bold shadow-lg shadow-emerald-900/15 transition shrink-0">
+                今すぐ接続する
               </button>
             </div>
+            <p class="text-[11px] text-ecru-700">※ 6桁の数字を入力すると自動的に接続を開始します。</p>
           </div>
 
-          <!-- 別端末・別ブラウザ用の招待コード(SDP)入力 -->
-          <div class="p-5 rounded-2xl glass-subpanel space-y-3">
-            <label for="guest-offer-input" class="block text-xs font-bold text-ecru-900">
-              2. ホストから送られた「招待コード(長文)」で参加する場合
-            </label>
-            <textarea id="guest-offer-input" rows="3" placeholder="ホストが発行した招待コードをここに貼り付けてください..." class="w-full bg-white/90 border border-ecru-300 focus:border-accent-500 rounded-xl p-3 text-xs font-mono text-ecru-900 focus:outline-none"></textarea>
-            <button onclick="processGuestOfferCode()" class="w-full py-3 rounded-xl bg-ecru-900 hover:bg-ecru-800 text-ecru-50 text-xs font-bold transition">
-              招待コードを読み込んで応答コードを生成
-            </button>
+          <!-- 別端末用の招待コード入力（折りたたみ） -->
+          <details class="p-4 rounded-2xl glass-subpanel group">
+            <summary class="cursor-pointer list-none flex items-center justify-between text-xs font-bold text-ecru-800">
+              <span>別スマホ・別PCの直結コードで参加する場合</span>
+              <span class="text-[11px] text-accent-600 group-open:rotate-180 transition-transform">▼</span>
+            </summary>
+            <div class="pt-3 mt-2 border-t border-ecru-300/60 space-y-3">
+              <textarea id="guest-offer-input" rows="2" placeholder="ホストが発行した直結招待コードを貼り付け..." class="w-full bg-white/90 border border-ecru-300 focus:border-accent-500 rounded-xl p-3 text-xs font-mono text-ecru-900 focus:outline-none"></textarea>
+              <button onclick="processGuestOfferCode()" class="w-full py-2.5 rounded-xl bg-ecru-900 hover:bg-ecru-800 text-ecru-50 text-xs font-bold transition">
+                応答コードを生成する
+              </button>
 
-            <!-- 生成された応答コードをホストへ返却 -->
-            <div id="guest-answer-box" class="hidden pt-2 space-y-2 border-t border-ecru-300/60">
-              <p class="text-xs font-bold text-accent-600">✓ 応答コードができました！コピーしてホストに送ると通話が始まります：</p>
-              <div class="flex gap-2">
-                <input id="guest-answer-output" type="text" readonly class="flex-1 bg-white/90 border border-ecru-300 rounded-xl px-3 py-2 text-xs font-mono text-ecru-900" />
-                <button onclick="copyGuestAnswerCode()" class="px-4 py-2 rounded-xl bg-accent-500 text-white text-xs font-bold">コピー</button>
+              <div id="guest-answer-box" class="hidden pt-2 space-y-2 border-t border-ecru-300/60">
+                <p class="text-xs font-bold text-accent-600">✓ 応答コードをコピーしてホストへ送ってください：</p>
+                <div class="flex gap-2">
+                  <input id="guest-answer-output" type="text" readonly class="flex-1 bg-white/90 border border-ecru-300 rounded-xl px-3 py-2 text-xs font-mono text-ecru-900" />
+                  <button onclick="copyGuestAnswerCode()" class="px-4 py-2 rounded-xl bg-accent-500 text-white text-xs font-bold">コピー</button>
+                </div>
               </div>
             </div>
-          </div>
+          </details>
         </div>
 
         <!-- 参加前のマイク・カメラ簡易トグル -->
         <div class="pt-3 border-t border-ecru-300/60 flex flex-wrap items-center justify-between gap-3">
-          <span class="text-xs text-ecru-700 font-medium">参加時の初期デバイス設定:</span>
+          <span class="text-xs text-ecru-700 font-medium">参加時の初期設定:</span>
           <div class="flex items-center gap-2">
             <button onclick="toggleLobbyMic()" class="px-3.5 py-2 rounded-full glass-btn text-xs font-bold text-ecru-900 flex items-center gap-1.5">
               <span id="join-mic-status">マイク: 待機</span>
@@ -909,8 +922,8 @@
       if (typeof QRCode !== 'undefined') {
         new QRCode(box, {
           text: inviteUrl.toString(),
-          width: 104,
-          height: 104,
+          width: 112,
+          height: 112,
           colorDark: '#24201A',
           colorLight: '#FFFFFF',
           correctLevel: QRCode.CorrectLevel.M
@@ -1027,12 +1040,31 @@
     }
 
     function handleDecodedQrPayload(rawData) {
-      const extracted = extractRoomIdOrUrl(rawData);
+      const trimmed = rawData.trim();
+      // 別端末用の直結Offer(JSON/Base64)がQRに含まれていた場合は即座に応答コード生成へ
+      if (trimmed.startsWith('eyJ')) {
+        stopQrCameraScanner();
+        switchJoinTab('code');
+        const detailsEl = document.querySelector('#join-panel-code details');
+        if (detailsEl) detailsEl.open = true;
+        document.getElementById('guest-offer-input').value = trimmed;
+        processGuestOfferCode();
+        return;
+      }
+
+      const extracted = extractRoomIdOrUrl(trimmed);
       showToast(`QRコードを読み取りました: ${extracted}`, 'success');
       switchJoinTab('code');
       document.getElementById('remote-peer-id-input').value = extracted;
-      // そのまま自動接続を開始
       initiateCall();
+    }
+
+    function handleQuickRoomInput(inputEl) {
+      const val = inputEl.value.trim();
+      // 6桁の数字が入力されたら自動で接続開始
+      if (/^\d{6}$/.test(val) && !pc) {
+        initiateCall();
+      }
     }
 
     function extractRoomIdOrUrl(input) {
@@ -1132,30 +1164,36 @@
     }
 
     function generateRoomId() {
-      const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-      let result = 'voton-';
-      for (let i = 0; i < 6; i++) {
-        result += chars.charAt(Math.floor(Math.random() * chars.length));
-      }
-      return result;
+      // 誰でも口頭やチャットで一瞬で伝えられる6桁の数字ルーム番号
+      return String(Math.floor(100000 + Math.random() * 900000));
     }
 
     // =========================================================================
-    // ネイティブ WebRTC & BroadcastChannel シグナリング初期化
+    // ネイティブ WebRTC & BroadcastChannel シグナリング初期化（自動リトライ付）
     // =========================================================================
+    let connectRetryTimer = null;
+
     function initSignaling() {
       myPeerId = generateRoomId();
       document.getElementById('my-peer-id-input').value = myPeerId;
-      updateConnectionStatus('ready', 'P2P待機中 (Voton Call)');
+      updateConnectionStatus('ready', `ルーム番号: ${myPeerId}`);
 
       if ('BroadcastChannel' in window) {
-        signalChannel = new BroadcastChannel('voton_call_p2p_signaling_v1');
+        signalChannel = new BroadcastChannel('voton_call_p2p_signaling_v2');
         signalChannel.onmessage = async (event) => {
           const msg = event.data;
           if (!msg || msg.target !== myPeerId) return;
 
-          if (msg.type === 'offer') {
-            if (isConnected && !pc) return;
+          if (msg.type === 'ping') {
+            // ゲストからの疎通確認に即座にpongを返す
+            sendSignal(msg.sender, { type: 'pong' });
+          } else if (msg.type === 'pong') {
+            // ホストの存在を確認したらリトライタイマーを止める
+            if (connectRetryTimer) {
+              clearInterval(connectRetryTimer);
+              connectRetryTimer = null;
+            }
+          } else if (msg.type === 'offer') {
             if (isConnected && pc) {
               await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
               const answer = await pc.createAnswer();
@@ -1168,9 +1206,13 @@
             }
             pendingIncomingOffer = msg;
             remotePeerId = msg.sender;
-            document.getElementById('caller-id-display').textContent = `ゲストID: ${msg.sender}`;
+            document.getElementById('caller-id-display').textContent = `ゲスト番号: ${msg.sender}`;
             document.getElementById('incoming-call-modal').classList.remove('hidden');
           } else if (msg.type === 'answer' && pc) {
+            if (connectRetryTimer) {
+              clearInterval(connectRetryTimer);
+              connectRetryTimer = null;
+            }
             await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
           } else if (msg.type === 'ice-candidate' && pc && msg.candidate) {
             try {
@@ -1179,6 +1221,7 @@
               console.warn('ICE追加スキップ:', e);
             }
           } else if (msg.type === 'reject') {
+            if (connectRetryTimer) clearInterval(connectRetryTimer);
             showToast('ホストが参加リクエストを拒否しました', 'warn');
             cleanupCallState();
           } else if (msg.type === 'hangup') {
@@ -1188,13 +1231,14 @@
         };
       }
 
-      // URLに ?room=xxx が含まれていたら自動的に「参加画面（コード入力タブ）」を開く
+      // URLに ?room=xxx が含まれていたら自動的に「参加画面」を開き即接続を試みる
       const params = new URLSearchParams(window.location.search);
       const targetRoom = params.get('room');
       if (targetRoom && targetRoom !== myPeerId) {
         enterJoinRoomMode('code');
         document.getElementById('remote-peer-id-input').value = targetRoom;
-        showToast(`招待リンクからルームID (${targetRoom}) をセットしました`, 'info');
+        showToast(`招待リンクのルーム (${targetRoom}) へ自動接続します...`, 'info');
+        setTimeout(() => initiateCall(), 500);
       }
     }
 
@@ -1477,27 +1521,52 @@
       const targetId = extractRoomIdOrUrl(rawInput);
 
       if (!targetId) {
-        showToast('参加先のルームIDまたは招待URLを入力してください。', 'warn');
+        showToast('6桁のルーム番号または招待URLを入力してください。', 'warn');
         document.getElementById('remote-peer-id-input').focus();
         return;
       }
       if (targetId === myPeerId) {
-        showToast('自分自身のIDには接続できません。ホスト側のIDを入力してください。', 'warn');
+        showToast('自分自身の番号には接続できません。相手側の6桁番号を入力してください。', 'warn');
         return;
       }
 
+      if (connectRetryTimer) {
+        clearInterval(connectRetryTimer);
+        connectRetryTimer = null;
+      }
+
       await prepareDefaultStreamIfEmpty();
-      updateConnectionStatus('warn', `${targetId} に参加リクエスト中...`);
-      showToast(`${targetId} へ接続リクエストを送信しました...`, 'info');
+      updateConnectionStatus('warn', `${targetId} へ自動接続中...`);
+      showToast(`ルーム ${targetId} を呼び出しています...`, 'info');
 
       createPeerConnection(targetId, true);
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
 
-      sendSignal(targetId, {
+      const offerPayload = {
         type: 'offer',
         sdp: pc.localDescription.toJSON()
-      });
+      };
+
+      // 初回送信＋相手が応答するまで1.5秒おきに自動で再送して確実につなぐ
+      sendSignal(targetId, { type: 'ping' });
+      sendSignal(targetId, offerPayload);
+
+      let attempts = 0;
+      connectRetryTimer = setInterval(() => {
+        attempts++;
+        if (isConnected || attempts > 12) {
+          clearInterval(connectRetryTimer);
+          connectRetryTimer = null;
+          if (!isConnected) {
+            showToast('相手が見つかりませんでした。別端末の場合は下の「直結コード」をお使いください。', 'warn');
+            updateConnectionStatus('ready', `ルーム番号: ${myPeerId}`);
+          }
+          return;
+        }
+        sendSignal(targetId, { type: 'ping' });
+        sendSignal(targetId, offerPayload);
+      }, 1500);
     }
 
     async function acceptIncomingCall() {
@@ -1560,7 +1629,21 @@
       const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(pc.localDescription))));
       document.getElementById('host-sdp-area').classList.remove('hidden');
       document.getElementById('host-offer-output').value = encoded;
-      showToast('招待コードを発行しました！コピーしてゲストに送ってください。', 'success');
+
+      // QRコードとしても描画（別スマホのカメラで直接読み取り可能）
+      const qrEl = document.getElementById('host-offer-qr');
+      if (qrEl && typeof QRCode !== 'undefined') {
+        qrEl.innerHTML = '';
+        new QRCode(qrEl, {
+          text: encoded,
+          width: 140,
+          height: 140,
+          colorDark: '#24201A',
+          colorLight: '#FFFFFF',
+          correctLevel: QRCode.CorrectLevel.L
+        });
+      }
+      showToast('別端末用の直結QR・コードを発行しました！', 'success');
     }
 
     function copyHostOfferCode() {
@@ -1806,6 +1889,10 @@
 
     function cleanupCallState() {
       isConnected = false;
+      if (connectRetryTimer) {
+        clearInterval(connectRetryTimer);
+        connectRetryTimer = null;
+      }
       if (dataChannel) {
         dataChannel.close();
         dataChannel = null;
@@ -1820,7 +1907,7 @@
       document.getElementById('remote-video').srcObject = null;
       document.getElementById('studio-view').classList.add('hidden');
       showChoiceView();
-      updateConnectionStatus('ready', 'P2P待機中 (Voton Call)');
+      updateConnectionStatus('ready', `ルーム番号: ${myPeerId}`);
     }
 
     function startCallTimer() {
