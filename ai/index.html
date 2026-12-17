@@ -1,0 +1,4001 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voton AI</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --kinari-bg: #F4EFE6;
+      --kinari-surface: #FBF9F5;
+      --kinari-border: #C8C0B4;
+      --kinari-border-focus: #1A1A1A;
+      --ink: #1A1A1A;
+      --ink-muted: rgba(26, 26, 26, 0.45);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background-color: var(--kinari-bg);
+      color: var(--ink);
+    }
+
+    /* 入力ボックスの配置（初期は中央、送信後に下部へ） */
+    #composer-wrapper {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: calc(100% - 32px);
+      max-width: 720px;
+      z-index: 25;
+      transition: top 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  bottom 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  left 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+                  max-width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    body.has-messages #composer-wrapper {
+      top: calc(100% - 28px);
+      transform: translate(-50%, -100%);
+    }
+
+    .composer-box {
+      background-color: var(--kinari-surface);
+      border: 1px solid var(--kinari-border);
+      border-radius: 28px;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+    }
+
+    #prompt-input {
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: none;
+      max-height: 200px;
+      line-height: 1.5;
+      color: var(--ink);
+    }
+
+    #prompt-input::placeholder {
+      color: var(--ink-muted);
+    }
+
+    /* メッセージ登場アニメーション */
+    @keyframes msgRise {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    /* スクロールバー */
+    #chat-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    #chat-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    #chat-scroll::-webkit-scrollbar-thumb {
+      background: rgba(26, 26, 26, 0.16);
+      border-radius: 9999px;
+    }
+
+    /* 生成中カーソル（光彩をまとったオーブ） */
+    .black-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 9999px;
+      background-color: var(--ink);
+      margin-left: 5px;
+      vertical-align: 0px;
+      box-shadow: 0 0 10px rgba(255, 255, 255, 0.55), 0 0 20px rgba(255, 255, 255, 0.22);
+      animation: dotPulse 1.15s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.38; transform: scale(0.78); }
+    }
+
+    /* 検索中テキストのシマー光 */
+    @keyframes textShimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
+    }
+    .searching-shimmer {
+      display: inline-block;
+      font-size: 14px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      background: linear-gradient(90deg, rgba(244, 244, 245, 0.42) 0%, #FFFFFF 45%, rgba(244, 244, 245, 0.42) 100%);
+      background-size: 200% 100%;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: textShimmer 1.6s linear infinite;
+    }
+
+    /* AI生成エリアのタイポグラフィと読みやすさ */
+    body.theme-dark .md-content {
+      font-feature-settings: "palt" 1;
+      letter-spacing: 0.016em;
+      line-height: 1.92;
+      color: rgba(244, 244, 245, 0.93);
+    }
+    body.theme-dark .md-content strong {
+      color: #FFFFFF;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+    body.theme-dark .md-content h1,
+    body.theme-dark .md-content h2,
+    body.theme-dark .md-content h3 {
+      color: #FFFFFF;
+      letter-spacing: -0.015em;
+    }
+    body.theme-dark .md-content h1 {
+      font-size: 1.32em;
+      margin: 1.1em 0 0.45em;
+    }
+    body.theme-dark .md-content h2 {
+      font-size: 1.14em;
+      margin: 1.25em 0 0.45em;
+      padding-bottom: 0.35em;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    body.theme-dark .md-content h3 {
+      font-size: 1.04em;
+      margin: 1.05em 0 0.35em;
+      padding-left: 0.65em;
+      border-left: 2px solid rgba(255, 255, 255, 0.35);
+    }
+    body.theme-dark .md-content blockquote {
+      margin: 0.9em 0;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-left: 3px solid rgba(255, 255, 255, 0.42);
+      color: rgba(244, 244, 245, 0.78);
+    }
+    body.theme-dark .md-hr {
+      border: none;
+      height: 1px;
+      margin: 1.4em 0;
+      background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.18) 50%, transparent 100%);
+    }
+    .md-li {
+      display: flex;
+      align-items: baseline;
+      gap: 0.6em;
+      margin: 0.18em 0;
+    }
+    .md-li-dot {
+      display: inline-block;
+      width: 5px;
+      height: 5px;
+      border-radius: 9999px;
+      background-color: rgba(244, 244, 245, 0.45);
+      flex-shrink: 0;
+      transform: translateY(-2px);
+    }
+    .msg-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .assistant-msg-wrap:hover .msg-actions,
+    .msg-actions.visible {
+      opacity: 1;
+    }
+    .msg-copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(244, 244, 245, 0.6);
+      font-size: 11.5px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .msg-copy-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.24);
+      color: #FFFFFF;
+    }
+    body.theme-dark .thought-body {
+      margin-top: 8px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background-color: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      border-left: 2px solid rgba(255, 255, 255, 0.28);
+      color: rgba(244, 244, 245, 0.6);
+      font-size: 12px;
+      line-height: 1.75;
+      animation: thoughtFadeIn 0.22s ease both;
+    }
+
+    /* 検索結果の出典チップをダークガラスに統一 */
+    body.theme-dark #messages a[target="_blank"] {
+      background-color: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.12);
+      color: rgba(244, 244, 245, 0.8);
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s ease;
+    }
+    body.theme-dark #messages a[target="_blank"]:hover {
+      background-color: rgba(255, 255, 255, 0.11);
+      border-color: rgba(255, 255, 255, 0.26);
+      color: #FFFFFF;
+      transform: translateY(-1px);
+    }
+
+    /* 会話表示エリアのフェードイン */
+    #chat-scroll {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease 0.15s;
+    }
+
+    body.has-messages #chat-scroll {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* ワークスペースモードによる画面切り替え */
+    body.mode-image #chat-scroll,
+    body.mode-image #composer-wrapper,
+    body.mode-image #site-preview-pane,
+    body.mode-site #chat-scroll,
+    body.mode-site #composer-wrapper,
+    body.mode-site #site-preview-pane {
+      display: none !important;
+    }
+
+    #image-studio-view,
+    #site-studio-view {
+      display: none;
+    }
+    body.mode-image #image-studio-view {
+      display: flex;
+    }
+    body.mode-site #site-studio-view {
+      display: flex;
+    }
+
+    /* 送信メッセージの枠 */
+    .user-message-frame {
+      border: 1px solid #C8C0B4;
+      background-color: rgba(251, 249, 245, 0.55);
+      border-radius: 20px;
+      padding: 12px 18px;
+    }
+
+    /* 思考ボタン：長押し操作時のメニュー・選択抑止 */
+    #think-btn {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: manipulation;
+      position: relative;
+      transition: transform 0.2s ease, background 0.25s ease, color 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    #think-btn.holding {
+      transform: scale(0.92);
+    }
+
+    /* Maxモード（0.6秒長押し：赤〜オレンジ〜黄色の炎） */
+    #think-btn.max-mode {
+      background: linear-gradient(135deg, #DC2626 0%, #EA580C 55%, #F59E0B 100%) !important;
+      color: #FFFFFF !important;
+      border: 1px solid rgba(254, 215, 170, 0.65);
+      box-shadow: 0 0 18px rgba(234, 88, 12, 0.72), 0 0 34px rgba(220, 38, 38, 0.42);
+      animation: flamePulse 1.1s ease-in-out infinite alternate;
+    }
+    @keyframes flamePulse {
+      0% {
+        box-shadow: 0 0 14px rgba(234, 88, 12, 0.62), 0 0 26px rgba(220, 38, 38, 0.35);
+        transform: scale(1.03);
+      }
+      100% {
+        box-shadow: 0 0 24px rgba(249, 115, 22, 0.9), 0 0 42px rgba(220, 38, 38, 0.6);
+        transform: scale(1.08);
+      }
+    }
+
+    /* Ultra Maxモード（1.5秒長押し：紫〜マゼンタ発光） */
+    #think-btn.ultra-max-mode {
+      background: linear-gradient(135deg, #6D28D9 0%, #9333EA 50%, #D946EF 100%) !important;
+      color: #FFFFFF !important;
+      border: 1px solid rgba(233, 213, 255, 0.75);
+      box-shadow: 0 0 20px rgba(147, 51, 234, 0.8), 0 0 40px rgba(192, 132, 252, 0.45);
+      animation: ultraPulse 1.2s ease-in-out infinite alternate;
+    }
+    @keyframes ultraPulse {
+      0% {
+        box-shadow: 0 0 16px rgba(147, 51, 234, 0.68), 0 0 30px rgba(192, 132, 252, 0.35);
+        transform: scale(1.04);
+      }
+      100% {
+        box-shadow: 0 0 28px rgba(192, 132, 252, 0.92), 0 0 50px rgba(147, 51, 234, 0.65);
+        transform: scale(1.09);
+      }
+    }
+
+    /* Eclipse / 最後の黒モード（3.5秒長押し：漆黒コア＋鋭い銀白リング） */
+    #think-btn.dark-max-mode {
+      background: #000000 !important;
+      color: #FFFFFF !important;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.28),
+                  0 0 18px rgba(255, 255, 255, 0.28),
+                  inset 0 0 10px rgba(255, 255, 255, 0.14);
+      animation: eclipseRing 2.6s linear infinite;
+    }
+    #think-btn.dark-max-mode::before {
+      content: "";
+      position: absolute;
+      inset: -4px;
+      border-radius: 9999px;
+      background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 255, 255, 0.9) 70deg, transparent 140deg, rgba(255, 255, 255, 0.45) 230deg, transparent 360deg);
+      -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+      mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px));
+      pointer-events: none;
+      animation: eclipseSpin 2.8s linear infinite;
+    }
+    #think-btn.dark-max-mode:hover {
+      background: #050507 !important;
+      color: #FFFFFF !important;
+    }
+    @keyframes eclipseSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    @keyframes eclipseRing {
+      0%, 100% {
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.22),
+                    0 0 14px rgba(255, 255, 255, 0.2),
+                    inset 0 0 8px rgba(255, 255, 255, 0.1);
+      }
+      50% {
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55),
+                    0 0 26px rgba(255, 255, 255, 0.42),
+                    inset 0 0 14px rgba(255, 255, 255, 0.22);
+      }
+    }
+
+    /* 画面全体の極限ダークテーマ */
+    body.theme-dark {
+      --kinari-bg: #050507;
+      --kinari-surface: rgba(16, 16, 20, 0.82);
+      --kinari-border: rgba(255, 255, 255, 0.11);
+      --kinari-border-focus: rgba(255, 255, 255, 0.34);
+      --ink: #F4F4F5;
+      --ink-muted: rgba(244, 244, 245, 0.44);
+      background-color: #050507;
+      background-image:
+        radial-gradient(ellipse 75% 45% at 50% -5%, rgba(255, 255, 255, 0.085) 0%, transparent 65%),
+        radial-gradient(ellipse 50% 40% at 15% 100%, rgba(120, 119, 198, 0.055) 0%, transparent 60%),
+        radial-gradient(ellipse 50% 40% at 85% 100%, rgba(56, 189, 248, 0.045) 0%, transparent 60%),
+        radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px;
+      color: #F4F4F5;
+      transition: background-color 0.5s ease, color 0.35s ease;
+    }
+
+    /* 入力ボックスの洗練された立体ガラス感 */
+    body.theme-dark .composer-box {
+      background: linear-gradient(180deg, rgba(24, 24, 30, 0.88) 0%, rgba(13, 13, 17, 0.92) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow:
+        0 20px 50px rgba(0, 0, 0, 0.55),
+        0 2px 10px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    }
+    body.theme-dark .composer-box:focus-within {
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.65),
+        0 0 0 1px rgba(255, 255, 255, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.18);
+      transform: translateY(-1px);
+    }
+
+    /* 送信ボタン・メニューボタンのプレミアム質感 */
+    body.theme-dark #send-btn {
+      background: linear-gradient(180deg, #FFFFFF 0%, #E4E4E7 100%);
+      color: #09090B;
+      box-shadow: 0 2px 10px rgba(255, 255, 255, 0.15);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    body.theme-dark #send-btn:not(:disabled):hover {
+      transform: translateY(-1px) scale(1.04);
+      box-shadow: 0 4px 16px rgba(255, 255, 255, 0.28);
+      opacity: 1;
+    }
+    body.theme-dark #send-btn:not(:disabled):active {
+      transform: scale(0.95);
+    }
+    body.theme-dark #sidebar-toggle-btn,
+    body.theme-dark #model-menu-btn,
+    body.theme-dark #ghost-mode-btn {
+      background: linear-gradient(180deg, rgba(28, 28, 34, 0.85) 0%, rgba(16, 16, 20, 0.9) 100%);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    }
+    body.theme-dark #model-menu-panel {
+      background: rgba(15, 15, 19, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-color: rgba(255, 255, 255, 0.14);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    /* ユーザーメッセージ＆コードブロック＆思考エリアの洗練 */
+    body.theme-dark .user-message-frame {
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.04) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      color: #F4F4F5;
+    }
+    body.theme-dark .md-content pre {
+      background: linear-gradient(180deg, rgba(19, 19, 24, 0.95) 0%, rgba(12, 12, 16, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      padding: 14px 16px;
+    }
+    body.theme-dark .thought-header {
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background-color: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: rgba(244, 244, 245, 0.65);
+      transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    }
+    body.theme-dark .thought-header:hover {
+      background-color: rgba(255, 255, 255, 0.09);
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #FFFFFF;
+    }
+    /* 下部の環境光エフェクト（Max：赤炎／Ultra：紫／Eclipse黒：蒼銀オーラ／ゴースト：紫） */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 1;
+      opacity: 0;
+      transition: opacity 0.55s ease, background 0.55s ease;
+    }
+    body.is-max-glow::after {
+      opacity: 1;
+      background: linear-gradient(
+        to top,
+        rgba(220, 38, 38, 0.32) 0%,
+        rgba(234, 88, 12, 0.14) 24%,
+        rgba(220, 38, 38, 0) 52%
+      );
+    }
+    body.is-ultra-glow::after {
+      opacity: 1;
+      background: linear-gradient(
+        to top,
+        rgba(147, 51, 234, 0.36) 0%,
+        rgba(192, 132, 252, 0.14) 26%,
+        rgba(147, 51, 234, 0) 54%
+      );
+    }
+    body.is-dark-glow::after {
+      opacity: 1;
+      background:
+        radial-gradient(ellipse 90% 55% at 50% 100%, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.08) 38%, rgba(0, 0, 0, 0) 72%),
+        radial-gradient(circle at 50% 50%, rgba(255, 255, 255, 0.08) 0%, rgba(0, 0, 0, 0) 58%),
+        conic-gradient(from 180deg at 50% 100%, rgba(0, 0, 0, 0) 0deg, rgba(255, 255, 255, 0.14) 45deg, rgba(0, 0, 0, 0) 90deg, rgba(255, 255, 255, 0.1) 180deg, rgba(0, 0, 0, 0) 270deg, rgba(255, 255, 255, 0.16) 320deg, rgba(0, 0, 0, 0) 360deg);
+      animation: darkBgSurge 3.2s ease-in-out infinite alternate;
+    }
+    @keyframes darkBgSurge {
+      0% {
+        filter: brightness(0.85) contrast(1.05);
+      }
+      100% {
+        filter: brightness(1.35) contrast(1.18);
+      }
+    }
+    /* 思考モード切り替え時のポップ演出 */
+    #think-btn.mode-shift {
+      animation: modeShiftPop 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    @keyframes modeShiftPop {
+      0% { transform: scale(0.86); }
+      55% { transform: scale(1.16); }
+      100% { transform: scale(1); }
+    }
+    body.ghost-mode::after {
+      opacity: 1;
+      background: linear-gradient(
+        to top,
+        rgba(147, 51, 234, 0.42) 0%,
+        rgba(109, 40, 217, 0.18) 38%,
+        rgba(0, 0, 0, 0) 62%
+      );
+    }
+    body.ghost-mode.is-max-glow::after {
+      opacity: 1;
+      background: linear-gradient(
+        to top,
+        rgba(147, 51, 234, 0.42) 0%,
+        rgba(220, 38, 38, 0.2) 26%,
+        rgba(0, 0, 0, 0) 56%
+      );
+    }
+    #ghost-mode-btn {
+      background-color: rgba(17, 17, 21, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: rgba(244, 244, 245, 0.72);
+      transition: all 0.25s ease;
+    }
+    #ghost-mode-btn:hover {
+      border-color: rgba(255, 255, 255, 0.35);
+      color: #FFFFFF;
+    }
+    #ghost-mode-btn.active {
+      background: linear-gradient(135deg, #581C87 0%, #9333EA 100%);
+      border-color: rgba(216, 180, 254, 0.65);
+      color: #FFFFFF;
+      box-shadow: 0 0 18px rgba(147, 51, 234, 0.65);
+    }
+    body.theme-dark .md-content h4,
+    body.theme-dark .md-content h5,
+    body.theme-dark .md-content h6 {
+      font-weight: 600;
+      line-height: 1.45;
+      margin: 0.75em 0 0.3em;
+      color: #F4F4F5;
+    }
+    body.theme-dark .md-content h4 { font-size: 0.98em; }
+    body.theme-dark .md-content h5,
+    body.theme-dark .md-content h6 { font-size: 0.92em; opacity: 0.9; }
+    body.theme-dark .user-message-frame {
+      background-color: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #F4F4F5;
+    }
+    body.theme-dark .thought-header {
+      color: rgba(244, 244, 245, 0.58);
+    }
+    body.theme-dark .thought-header:hover {
+      color: #FFFFFF;
+    }
+    body.theme-dark .thought-body {
+      color: rgba(244, 244, 245, 0.52);
+      border-left-color: rgba(255, 255, 255, 0.18);
+    }
+    body.theme-dark .md-content,
+    body.theme-dark .md-content a,
+    body.theme-dark .text-\[\#1A1A1A\] {
+      color: #F4F4F5;
+    }
+    body.theme-dark .text-\[\#1A1A1A\]\/65,
+    body.theme-dark .text-\[\#1A1A1A\]\/60,
+    body.theme-dark .text-\[\#1A1A1A\]\/55,
+    body.theme-dark .text-\[\#1A1A1A\]\/50,
+    body.theme-dark .text-\[\#1A1A1A\]\/45,
+    body.theme-dark .text-\[\#1A1A1A\]\/40 {
+      color: rgba(244, 244, 245, 0.6);
+    }
+    body.theme-dark .md-content code {
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #E4E4E7;
+    }
+    body.theme-dark .md-content pre {
+      background-color: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    body.theme-dark #attach-btn,
+    body.theme-dark #search-btn,
+    body.theme-dark #think-btn {
+      color: rgba(244, 244, 245, 0.72);
+    }
+    body.theme-dark #attach-btn:hover,
+    body.theme-dark #search-btn:hover,
+    body.theme-dark #think-btn:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+    }
+    body.theme-dark #search-btn.active,
+    body.theme-dark #think-btn.active {
+      background-color: #F4F4F5;
+      color: #09090B;
+    }
+    body.theme-dark #send-btn {
+      background-color: #F4F4F5;
+      color: #09090B;
+    }
+    body.theme-dark #sidebar-toggle-btn,
+    body.theme-dark #model-menu-btn,
+    body.theme-dark #model-menu-panel {
+      background-color: rgba(17, 17, 21, 0.92);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #F4F4F5;
+    }
+    body.theme-dark .model-option,
+    body.theme-dark .history-item,
+    body.theme-dark #open-settings-btn {
+      color: rgba(244, 244, 245, 0.85);
+    }
+    body.theme-dark .model-option:hover,
+    body.theme-dark .history-item:hover,
+    body.theme-dark #open-settings-btn:hover {
+      background-color: rgba(255, 255, 255, 0.08);
+      color: #FFFFFF;
+    }
+    body.theme-dark .black-dot {
+      background-color: #F4F4F5;
+    }
+    body.theme-dark #chat-scroll::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    /* ダークテーマ用：Markdown装飾・バッジ・コールアウト・マーカーの色合わせ */
+    body.theme-dark .md-box {
+      background-color: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.22);
+      color: #F4F4F5;
+    }
+    body.theme-dark .md-tag {
+      background-color: rgba(255, 255, 255, 0.12);
+      color: #E4E4E7;
+    }
+    body.theme-dark .md-kbd {
+      background-color: #18181B;
+      border-color: rgba(255, 255, 255, 0.28);
+      border-bottom-color: rgba(255, 255, 255, 0.45);
+      color: #F4F4F5;
+    }
+    body.theme-dark .md-small {
+      color: rgba(244, 244, 245, 0.62);
+    }
+    body.theme-dark .md-callout {
+      background-color: rgba(255, 255, 255, 0.06);
+      border-color: rgba(255, 255, 255, 0.14);
+      border-left: 3px solid rgba(255, 255, 255, 0.72);
+      color: #F4F4F5;
+    }
+    body.theme-dark .md-content blockquote {
+      border-left-color: rgba(255, 255, 255, 0.28);
+      color: rgba(244, 244, 245, 0.72);
+    }
+    body.theme-dark .md-hr {
+      border-top-color: rgba(255, 255, 255, 0.14);
+    }
+    body.theme-dark .u-wavy {
+      text-decoration-color: rgba(244, 244, 245, 0.65);
+    }
+    body.theme-dark .u-double {
+      text-decoration-color: rgba(244, 244, 245, 0.85);
+    }
+    body.theme-dark .u-dotted {
+      text-decoration-color: rgba(244, 244, 245, 0.6);
+    }
+    body.theme-dark .marker-yellow {
+      background: linear-gradient(transparent 58%, rgba(250, 204, 21, 0.38) 58%);
+    }
+    body.theme-dark .marker-green {
+      background: linear-gradient(transparent 58%, rgba(74, 222, 128, 0.34) 58%);
+    }
+    body.theme-dark .marker-blue {
+      background: linear-gradient(transparent 58%, rgba(96, 165, 250, 0.38) 58%);
+    }
+    body.theme-dark .marker-pink {
+      background: linear-gradient(transparent 58%, rgba(244, 114, 182, 0.38) 58%);
+    }
+    body.theme-dark .marker-orange {
+      background: linear-gradient(transparent 58%, rgba(251, 146, 60, 0.38) 58%);
+    }
+    body.theme-dark .marker-purple {
+      background: linear-gradient(transparent 58%, rgba(192, 132, 252, 0.4) 58%);
+    }
+    body.theme-dark .marker-gray {
+      background: linear-gradient(transparent 58%, rgba(161, 161, 170, 0.34) 58%);
+    }
+    body.theme-dark .preview-card {
+      background-color: #111115;
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    body.theme-dark .preview-card-bar {
+      border-bottom-color: rgba(255, 255, 255, 0.1);
+      color: rgba(244, 244, 245, 0.68);
+    }
+    body.theme-dark .preview-toggle-btn {
+      border-color: rgba(255, 255, 255, 0.22);
+      color: rgba(244, 244, 245, 0.85);
+    }
+    body.theme-dark .preview-toggle-btn:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+    body.theme-dark .preview-stage {
+      background-color: #18181D;
+    }
+
+    /* 入力中の繊細なボーダー光アニメーション */
+    .composer-box.is-typing {
+      border-color: rgba(255, 255, 255, 0.28);
+      box-shadow: 0 14px 44px rgba(0, 0, 0, 0.45),
+                  0 0 0 1px rgba(255, 255, 255, 0.12),
+                  0 0 22px rgba(255, 255, 255, 0.06);
+      animation: composerBreath 1.8s ease-in-out infinite alternate;
+    }
+    @keyframes composerBreath {
+      from {
+        box-shadow: 0 14px 44px rgba(0, 0, 0, 0.45),
+                    0 0 0 1px rgba(255, 255, 255, 0.08),
+                    0 0 14px rgba(255, 255, 255, 0.04);
+      }
+      to {
+        box-shadow: 0 14px 44px rgba(0, 0, 0, 0.55),
+                    0 0 0 1px rgba(255, 255, 255, 0.22),
+                    0 0 26px rgba(255, 255, 255, 0.1);
+      }
+    }
+
+    /* 画像生成中カード：ダークなオーロラシマー＆スキャン光 */
+    body.theme-dark .gen-image-card {
+      background-color: #111115;
+      border-color: rgba(255, 255, 255, 0.14);
+    }
+    body.theme-dark .gen-image-loading {
+      color: rgba(244, 244, 245, 0.72);
+      background:
+        radial-gradient(ellipse 80% 60% at 25% 30%, rgba(147, 51, 234, 0.18), transparent 60%),
+        radial-gradient(ellipse 70% 60% at 80% 75%, rgba(56, 189, 248, 0.14), transparent 60%),
+        linear-gradient(120deg, #101014 20%, #1B1B22 50%, #101014 80%);
+      background-size: 160% 160%, 160% 160%, 240% 100%;
+      animation: darkImageAurora 2.6s ease-in-out infinite alternate;
+      overflow: hidden;
+    }
+    body.theme-dark .gen-image-loading::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.08) 50%,
+        transparent 100%
+      );
+      transform: translateY(-100%);
+      animation: imageScanLine 2.1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      pointer-events: none;
+    }
+    @keyframes darkImageAurora {
+      0% { background-position: 0% 0%, 100% 100%, 100% 0; }
+      100% { background-position: 100% 100%, 0% 0%, -100% 0; }
+    }
+    @keyframes imageScanLine {
+      0% { transform: translateY(-100%); }
+      100% { transform: translateY(100%); }
+    }
+    .gen-image-card img {
+      animation: imageReveal 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes imageReveal {
+      from { opacity: 0; filter: blur(12px); transform: scale(1.02); }
+      to { opacity: 1; filter: blur(0); transform: scale(1); }
+    }
+
+    /* サイドバー・モーダル・各スタジオ画面のダークテーマ統一 */
+    body.theme-dark #left-sidebar {
+      background-color: #0D0D11;
+      border-right-color: rgba(255, 255, 255, 0.1);
+    }
+    body.theme-dark #left-sidebar .border-\[\#1A1A1A\]\/10,
+    body.theme-dark #settings-modal .border-\[\#1A1A1A\]\/10,
+    body.theme-dark #file-modal .border-\[\#1A1A1A\]\/10,
+    body.theme-dark #site-preview-pane .border-\[\#1A1A1A\]\/10,
+    body.theme-dark #site-studio-view .border-\[\#1A1A1A\]\/10 {
+      border-color: rgba(255, 255, 255, 0.1) !important;
+    }
+    body.theme-dark #new-chat-btn {
+      background-color: rgba(255, 255, 255, 0.07);
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #F4F4F5;
+    }
+    body.theme-dark #new-chat-btn:hover {
+      background-color: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.32);
+    }
+    body.theme-dark #sidebar-close-btn,
+    body.theme-dark #settings-modal-close,
+    body.theme-dark #file-modal-close,
+    body.theme-dark #pane-close-btn {
+      color: rgba(244, 244, 245, 0.65);
+    }
+    body.theme-dark #sidebar-close-btn:hover,
+    body.theme-dark #settings-modal-close:hover,
+    body.theme-dark #file-modal-close:hover,
+    body.theme-dark #pane-close-btn:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      color: #FFFFFF;
+    }
+    body.theme-dark .history-item.active {
+      background-color: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+    }
+
+    /* 設定モーダル（API入力画面）＆ファイルプレビューモーダル */
+    body.theme-dark #settings-modal > div,
+    body.theme-dark #file-modal > div {
+      background-color: #111116;
+      border-color: rgba(255, 255, 255, 0.14);
+      color: #F4F4F5;
+    }
+    body.theme-dark #api-key-input {
+      background-color: #09090C;
+      border-color: rgba(255, 255, 255, 0.16);
+      color: #F4F4F5;
+    }
+    body.theme-dark #api-key-input::placeholder {
+      color: rgba(244, 244, 245, 0.38);
+    }
+    body.theme-dark #api-key-input:focus {
+      border-color: rgba(255, 255, 255, 0.4);
+    }
+    body.theme-dark #api-key-notice,
+    body.theme-dark #settings-modal-title,
+    body.theme-dark #file-modal-title {
+      color: #F4F4F5;
+    }
+    body.theme-dark #settings-modal label {
+      color: rgba(244, 244, 245, 0.65);
+    }
+    body.theme-dark #file-modal-download {
+      border-color: rgba(255, 255, 255, 0.2);
+      color: rgba(244, 244, 245, 0.85);
+    }
+    body.theme-dark #file-modal-download:hover {
+      border-color: rgba(255, 255, 255, 0.45);
+      color: #FFFFFF;
+    }
+
+    /* 画像生成スタジオ・サイト作成スタジオ・右プレビューペイン */
+    body.theme-dark #image-studio-view,
+    body.theme-dark #site-studio-view {
+      background-color: #070709;
+      color: #F4F4F5;
+    }
+    body.theme-dark #site-studio-view > div:first-child,
+    body.theme-dark #site-studio-view > div:last-child > div:first-child,
+    body.theme-dark #site-preview-pane {
+      background-color: #0D0D11;
+      border-color: rgba(255, 255, 255, 0.1);
+    }
+    body.theme-dark #site-studio-view > div:last-child {
+      background-color: #070709;
+    }
+    body.theme-dark #image-studio-prompt,
+    body.theme-dark #site-studio-prompt {
+      color: #F4F4F5;
+    }
+    body.theme-dark #image-studio-prompt::placeholder,
+    body.theme-dark #site-studio-prompt::placeholder {
+      color: rgba(244, 244, 245, 0.4);
+    }
+    body.theme-dark #site-studio-prompt {
+      background-color: rgba(255, 255, 255, 0.05);
+      border-color: rgba(255, 255, 255, 0.15);
+    }
+    body.theme-dark #studio-code-wrap,
+    body.theme-dark #pane-code-wrap {
+      background-color: #0D0D11;
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+    body.theme-dark #studio-code,
+    body.theme-dark #pane-code {
+      color: #E4E4E7;
+    }
+    body.theme-dark #image-studio-submit,
+    body.theme-dark #site-studio-submit {
+      background-color: #F4F4F5;
+      color: #09090B;
+    }
+    body.theme-dark .aspect-btn,
+    body.theme-dark #pane-open-tab-btn,
+    body.theme-dark #studio-open-tab-btn,
+    body.theme-dark #studio-download-btn {
+      border-color: rgba(255, 255, 255, 0.2);
+      color: rgba(244, 244, 245, 0.8);
+    }
+    body.theme-dark .aspect-btn.bg-\[\#1A1A1A\],
+    body.theme-dark #pane-tab-preview.bg-\[\#1A1A1A\],
+    body.theme-dark #pane-tab-code.bg-\[\#1A1A1A\],
+    body.theme-dark #studio-tab-preview.bg-\[\#1A1A1A\],
+    body.theme-dark #studio-tab-code.bg-\[\#1A1A1A\] {
+      background-color: #F4F4F5 !important;
+      color: #09090B !important;
+      border-color: #F4F4F5 !important;
+    }
+
+    /* 深く思考（枠なし・シンプルな文字トグル） */
+    .thought-box {
+      margin-bottom: 10px;
+      background: transparent;
+      border: none;
+    }
+    .thought-header {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 0;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(26, 26, 26, 0.55);
+      transition: color 0.2s ease;
+    }
+    .thought-header:hover {
+      color: rgba(26, 26, 26, 0.9);
+    }
+    .thought-body {
+      margin-top: 6px;
+      padding-left: 10px;
+      font-size: 11.5px;
+      line-height: 1.65;
+      color: rgba(26, 26, 26, 0.5);
+      border-left: 1.5px solid rgba(26, 26, 26, 0.16);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .thought-box.collapsed .thought-body {
+      display: none;
+    }
+    .md-content em {
+      font-style: italic;
+    }
+    .md-content del {
+      text-decoration: line-through;
+    }
+    .md-content u {
+      text-decoration: underline;
+    }
+    .md-content code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      padding: 0.1em 0.35em;
+      border-radius: 6px;
+      background-color: rgba(26, 26, 26, 0.06);
+    }
+    .md-content pre {
+      margin: 0.8em 0;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background-color: rgba(26, 26, 26, 0.055);
+      border: 1px solid rgba(26, 26, 26, 0.08);
+      overflow-x: auto;
+    }
+    .md-content pre code {
+      background: transparent;
+      padding: 0;
+      font-size: 0.86em;
+      line-height: 1.6;
+    }
+    .md-content h1,
+    .md-content h2,
+    .md-content h3 {
+      font-weight: 600;
+      line-height: 1.45;
+      margin: 0.9em 0 0.35em;
+    }
+    .md-content h1 { font-size: 1.25em; }
+    .md-content h2 { font-size: 1.12em; }
+    .md-content h3 { font-size: 1.03em; }
+    .md-content blockquote {
+      margin: 0.6em 0;
+      padding: 0.25em 0 0.25em 0.9em;
+      border-left: 3px solid #C8C0B4;
+      color: rgba(26, 26, 26, 0.78);
+    }
+    .md-content a {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      color: #1A1A1A;
+    }
+    /* 蛍光ペン下線（イエロー） */
+    .marker-yellow {
+      background: linear-gradient(transparent 58%, rgba(255, 224, 102, 0.72) 58%);
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    /* 蛍光ペン下線（グリーン） */
+    .marker-green {
+      background: linear-gradient(transparent 58%, rgba(163, 230, 178, 0.72) 58%);
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    /* 蛍光ペン下線（ブルー） */
+    .marker-blue {
+      background: linear-gradient(transparent 58%, rgba(165, 216, 255, 0.75) 58%);
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    /* 蛍光ペン下線（ピンク） */
+    .marker-pink {
+      background: linear-gradient(transparent 58%, rgba(255, 194, 212, 0.75) 58%);
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    /* 蛍光ペン下線（オレンジ） */
+    .marker-orange {
+      background: linear-gradient(transparent 58%, rgba(255, 209, 153, 0.78) 58%);
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    /* 蛍光ペン下線（パープル） */
+    .marker-purple {
+      background: linear-gradient(transparent 58%, rgba(214, 196, 255, 0.78) 58%);
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    /* 蛍光ペン下線（グレー） */
+    .marker-gray {
+      background: linear-gradient(transparent 58%, rgba(200, 192, 180, 0.65) 58%);
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    /* 波線・二重線・点線の下線 */
+    .u-wavy {
+      text-decoration: underline wavy;
+      text-underline-offset: 4px;
+      text-decoration-thickness: 1.4px;
+      text-decoration-color: rgba(26, 26, 26, 0.55);
+    }
+    .u-double {
+      text-decoration: underline double;
+      text-underline-offset: 3px;
+      text-decoration-thickness: 1.2px;
+      text-decoration-color: rgba(26, 26, 26, 0.75);
+    }
+    .u-dotted {
+      text-decoration: underline dotted;
+      text-underline-offset: 4px;
+      text-decoration-thickness: 1.6px;
+      text-decoration-color: rgba(26, 26, 26, 0.55);
+    }
+    /* 囲み・ピルタグ・キー表記・補足文字 */
+    .md-box {
+      display: inline-block;
+      padding: 0.05em 0.45em;
+      border: 1px solid #C8C0B4;
+      border-radius: 8px;
+      background-color: rgba(251, 249, 245, 0.8);
+      font-size: 0.94em;
+    }
+    .md-tag {
+      display: inline-block;
+      padding: 0.06em 0.55em;
+      border-radius: 9999px;
+      background-color: rgba(26, 26, 26, 0.07);
+      font-size: 0.85em;
+      font-weight: 500;
+      vertical-align: 1px;
+    }
+    .md-kbd {
+      display: inline-block;
+      padding: 0.05em 0.45em;
+      border: 1px solid rgba(26, 26, 26, 0.22);
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      background-color: #FBF9F5;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85em;
+      line-height: 1.3;
+    }
+    .md-small {
+      font-size: 0.85em;
+      color: rgba(26, 26, 26, 0.62);
+    }
+    .md-callout {
+      margin: 0.7em 0;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid #D8D1C6;
+      border-left: 4px solid #1A1A1A;
+      background-color: rgba(251, 249, 245, 0.75);
+    }
+    .md-hr {
+      border: none;
+      border-top: 1px solid rgba(26, 26, 26, 0.14);
+      margin: 1em 0;
+    }
+
+    /* チャット内SVG・HTMLプレビューカード */
+    .preview-card {
+      margin: 0.8em 0;
+      border: 1px solid #C8C0B4;
+      border-radius: 18px;
+      background-color: #FBF9F5;
+      overflow: hidden;
+    }
+    .preview-card-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 12px;
+      border-bottom: 1px solid rgba(26, 26, 26, 0.08);
+      font-size: 11.5px;
+      color: rgba(26, 26, 26, 0.6);
+    }
+    .preview-toggle-btn {
+      border: 1px solid rgba(26, 26, 26, 0.16);
+      border-radius: 9999px;
+      padding: 2px 10px;
+      font-size: 11px;
+      color: rgba(26, 26, 26, 0.78);
+      background: transparent;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .preview-toggle-btn:hover {
+      background-color: rgba(26, 26, 26, 0.05);
+      border-color: rgba(26, 26, 26, 0.35);
+    }
+    .preview-stage {
+      padding: 16px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: auto;
+      background-color: #FFFFFF;
+    }
+    .preview-stage svg {
+      max-width: 100%;
+      height: auto;
+    }
+    .preview-iframe {
+      width: 100%;
+      min-height: 220px;
+      border: none;
+      background-color: #FFFFFF;
+      display: block;
+    }
+    .preview-code {
+      display: none;
+      margin: 0 !important;
+      border: none !important;
+      border-radius: 0 !important;
+    }
+    .preview-card.show-code .preview-stage,
+    .preview-card.show-code .preview-iframe {
+      display: none;
+    }
+    .preview-card.show-code .preview-code {
+      display: block;
+    }
+
+    /* チャット内生成画像カード */
+    .gen-image-card {
+      margin: 0.8em 0;
+      border: 1px solid #C8C0B4;
+      border-radius: 20px;
+      background-color: #FBF9F5;
+      overflow: hidden;
+    }
+    .gen-image-loading {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-height: 240px;
+      padding: 20px 18px;
+      font-size: 13px;
+      color: rgba(26, 26, 26, 0.58);
+      background: linear-gradient(
+        110deg,
+        #EFEAE1 25%,
+        #FAF7F2 45%,
+        #EFEAE1 65%
+      );
+      background-size: 220% 100%;
+      animation: imageShimmer 1.9s ease-in-out infinite;
+    }
+    @keyframes imageShimmer {
+      0% { background-position: 100% 0; }
+      100% { background-position: -100% 0; }
+    }
+    .gen-image-card img {
+      display: block;
+      width: 100%;
+      max-height: 520px;
+      object-fit: contain;
+      background-color: #FFFFFF;
+    }
+
+    /* 添付ファイルプレビューモーダル */
+    #file-modal {
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    /* サイト作成用 右プレビューペイン */
+    #site-preview-pane {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: 52%;
+      background-color: var(--kinari-surface);
+      border-left: 1px solid #C8C0B4;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(100%);
+      transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: -12px 0 36px rgba(26, 26, 26, 0.05);
+    }
+    body.has-site-preview #site-preview-pane {
+      transform: translateX(0);
+    }
+    body.has-site-preview #chat-scroll {
+      right: 52%;
+    }
+    body.has-site-preview #composer-wrapper {
+      left: 24%;
+      max-width: 44%;
+    }
+    @media (max-width: 900px) {
+      #site-preview-pane {
+        width: 100%;
+      }
+      body.has-site-preview #chat-scroll {
+        right: 0;
+      }
+      body.has-site-preview #composer-wrapper {
+        left: 50%;
+        max-width: 720px;
+      }
+    }
+
+    /* 左サイドバー（基本非表示） */
+    #left-sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      width: 268px;
+      background-color: var(--kinari-surface);
+      border-right: 1px solid #C8C0B4;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(-100%);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 10px 0 30px rgba(26, 26, 26, 0.06);
+    }
+    body.sidebar-open #left-sidebar {
+      transform: translateX(0);
+    }
+    #sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(26, 26, 26, 0.22);
+      z-index: 45;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+    body.sidebar-open #sidebar-backdrop {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .history-item {
+      width: 100%;
+      text-align: left;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      color: rgba(26, 26, 26, 0.8);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+    .history-item:hover {
+      background-color: rgba(26, 26, 26, 0.06);
+      color: #1A1A1A;
+    }
+    .history-item.active {
+      background-color: rgba(26, 26, 26, 0.09);
+      color: #1A1A1A;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body class="overflow-hidden theme-dark">
+  <!-- サイドバー背景オーバーレイ -->
+  <div id="sidebar-backdrop"></div>
+  <aside id="left-sidebar" aria-label="メニュー">
+    <div class="flex items-center justify-between border-b border-[#1A1A1A]/10 px-4 py-3.5">
+      <span class="text-[14px] font-medium text-[#1A1A1A]">Voton AI</span>
+      <button
+        id="sidebar-close-btn"
+        type="button"
+        class="flex h-8 w-8 items-center justify-center rounded-full text-[#1A1A1A]/60 transition hover:bg-[#1A1A1A]/[0.06] hover:text-[#1A1A1A]"
+        aria-label="サイドバーを閉じる"
+      >
+        ×
+      </button>
+    </div>
+
+    <div class="px-3 pt-3">
+      <button
+        id="new-chat-btn"
+        type="button"
+        class="flex w-full items-center gap-2 rounded-xl border border-[#C8C0B4] bg-[#F4EFE6]/70 px-3 py-2 text-[13px] font-medium text-[#1A1A1A] transition hover:border-[#1A1A1A]/40 hover:bg-[#F4EFE6]"
+      >
+        <span>＋</span>
+        <span>新しいチャット</span>
+      </button>
+    </div>
+
+    <div class="mt-3 px-3">
+      <div class="mb-1.5 px-2 text-[11px] font-medium text-[#1A1A1A]/45">ワークスペース</div>
+      <div class="flex flex-col gap-0.5">
+        <button
+          id="mode-chat-btn"
+          type="button"
+          class="history-item active flex items-center gap-2"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          <span>チャット</span>
+        </button>
+        <button
+          id="mode-image-btn"
+          type="button"
+          class="history-item flex items-center gap-2"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <polyline points="21 15 16 10 5 21" />
+          </svg>
+          <span>画像生成</span>
+        </button>
+        <button
+          id="mode-site-btn"
+          type="button"
+          class="history-item flex items-center gap-2"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="16 18 22 12 16 6" />
+            <polyline points="8 6 2 12 8 18" />
+          </svg>
+          <span>サイト作成</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="mt-4 flex-1 overflow-y-auto px-3 pb-3">
+      <div class="mb-2 px-2 text-[11px] font-medium text-[#1A1A1A]/45">履歴</div>
+      <div id="history-list" class="flex flex-col gap-1"></div>
+    </div>
+
+    <div class="border-t border-[#1A1A1A]/10 p-3">
+      <button
+        id="open-settings-btn"
+        type="button"
+        class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] text-[#1A1A1A]/80 transition hover:bg-[#1A1A1A]/[0.06] hover:text-[#1A1A1A]"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        <span>設定</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- 左上：サイドバー開閉＋モデル選択のみ -->
+  <div id="model-menu-wrap" class="fixed top-4 left-4 z-40 flex items-center gap-2">
+    <button
+      id="sidebar-toggle-btn"
+      type="button"
+      class="flex h-8 w-8 items-center justify-center rounded-full border border-[#C8C0B4] bg-[#FBF9F5]/90 text-[#1A1A1A] shadow-sm backdrop-blur transition hover:border-[#1A1A1A]/40"
+      aria-label="サイドバーを開く"
+      title="履歴・設定"
+    >
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="3" y1="6" x2="21" y2="6" />
+        <line x1="3" y1="12" x2="21" y2="12" />
+        <line x1="3" y1="18" x2="21" y2="18" />
+      </svg>
+    </button>
+
+    <div class="relative">
+      <button
+        id="model-menu-btn"
+        type="button"
+        class="hidden items-center gap-2 rounded-full border border-[#C8C0B4] bg-[#FBF9F5]/90 px-3.5 py-1.5 text-[12.5px] font-medium text-[#1A1A1A] shadow-sm backdrop-blur transition hover:border-[#1A1A1A]/40"
+        aria-expanded="false"
+        aria-controls="model-menu-panel"
+      >
+        <span id="model-menu-label" class="max-w-[180px] truncate">3 Flash</span>
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      <div
+        id="model-menu-panel"
+        class="absolute top-full left-0 mt-2 hidden w-[220px] rounded-2xl border border-[#C8C0B4] bg-[#FBF9F5] p-1.5 shadow-xl"
+      >
+        <div class="px-2.5 pt-1.5 pb-1 text-[11px] font-medium text-[#1A1A1A]/50">モデル</div>
+        <div id="model-options-list" class="flex flex-col gap-0.5">
+          <button type="button" data-value="gemini-3-flash-preview" class="model-option flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[13px] text-[#1A1A1A] transition hover:bg-[#1A1A1A]/[0.06]">
+            <span>3 Flash</span>
+            <span class="check text-[12px]">✓</span>
+          </button>
+          <button type="button" data-value="gemini-3-pro-preview" class="model-option flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[13px] text-[#1A1A1A] transition hover:bg-[#1A1A1A]/[0.06]">
+            <span>3 Pro</span>
+            <span class="check hidden text-[12px]">✓</span>
+          </button>
+          <button type="button" data-value="gemini-2.5-pro-preview-05-06" class="model-option flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[13px] text-[#1A1A1A] transition hover:bg-[#1A1A1A]/[0.06]">
+            <span>2.5 Pro</span>
+            <span class="check hidden text-[12px]">✓</span>
+          </button>
+          <button type="button" data-value="gemini-2.5-flash-preview-04-17" class="model-option flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[13px] text-[#1A1A1A] transition hover:bg-[#1A1A1A]/[0.06]">
+            <span>2.5 Flash</span>
+            <span class="check hidden text-[12px]">✓</span>
+          </button>
+          <button type="button" data-value="gemini-2.5-flash-lite-preview-06-17" class="model-option flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[13px] text-[#1A1A1A] transition hover:bg-[#1A1A1A]/[0.06]">
+            <span>2.5 Flash-Lite</span>
+            <span class="check hidden text-[12px]">✓</span>
+          </button>
+          <button type="button" data-value="gemini-2.0-flash" class="model-option flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[13px] text-[#1A1A1A] transition hover:bg-[#1A1A1A]/[0.06]">
+            <span>2.0 Flash</span>
+            <span class="check hidden text-[12px]">✓</span>
+          </button>
+          <button type="button" data-value="gemini-2.0-flash-lite" class="model-option flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-[13px] text-[#1A1A1A] transition hover:bg-[#1A1A1A]/[0.06]">
+            <span>2.0 Flash-Lite</span>
+            <span class="check hidden text-[12px]">✓</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 右上：ゴーストモード（履歴が残らないモード） -->
+  <button
+    id="ghost-mode-btn"
+    type="button"
+    class="fixed top-4 right-4 z-40 flex h-9 w-9 items-center justify-center rounded-full backdrop-blur"
+    aria-label="ゴーストモード（履歴を残さない）"
+    aria-pressed="false"
+    title="ゴーストモード（履歴を残さない）"
+  >
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M12 2a7 7 0 0 0-7 7v11l2.5-2 2.5 2 2-2 2 2 2.5-2 2.5 2V9a7 7 0 0 0-7-7z" />
+      <circle cx="9.5" cy="10" r="1" fill="currentColor" stroke="none" />
+      <circle cx="14.5" cy="10" r="1" fill="currentColor" stroke="none" />
+    </svg>
+  </button>
+
+  <!-- サイト作成用 右プレビューペイン -->
+  <aside id="site-preview-pane" aria-label="サイトプレビュー">
+    <div class="flex items-center justify-between gap-2 border-b border-[#1A1A1A]/10 px-4 py-3">
+      <div class="flex items-center gap-1.5">
+        <button
+          id="pane-tab-preview"
+          type="button"
+          class="rounded-full bg-[#1A1A1A] px-3 py-1 text-[12px] text-[#FBF9F5] transition"
+        >
+          プレビュー
+        </button>
+        <button
+          id="pane-tab-code"
+          type="button"
+          class="rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40 hover:text-[#1A1A1A]"
+        >
+          コード
+        </button>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button
+          id="pane-open-tab-btn"
+          type="button"
+          class="rounded-full border border-[#C8C0B4] px-2.5 py-1 text-[11.5px] text-[#1A1A1A]/80 transition hover:border-[#1A1A1A]/40 hover:text-[#1A1A1A]"
+          title="新しいタブで開く"
+        >
+          新しいタブ
+        </button>
+        <button
+          id="pane-close-btn"
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-full text-[#1A1A1A]/60 transition hover:bg-[#1A1A1A]/[0.06] hover:text-[#1A1A1A]"
+          aria-label="プレビューを閉じる"
+        >
+          ×
+        </button>
+      </div>
+    </div>
+    <iframe
+      id="pane-iframe"
+      title="サイトプレビュー"
+      class="flex-1 w-full border-none bg-white"
+    ></iframe>
+    <div
+      id="pane-code-wrap"
+      class="hidden flex-1 overflow-auto bg-[#F4EFE6] p-4"
+    >
+      <pre class="m-0 font-mono text-[12.5px] leading-relaxed text-[#1A1A1A] whitespace-pre-wrap break-words"><code id="pane-code"></code></pre>
+    </div>
+  </aside>
+
+  <!-- チャット表示エリア -->
+  <main
+    id="chat-scroll"
+    class="fixed inset-0 overflow-y-auto px-5 pt-20 pb-40 sm:px-8"
+  >
+    <div id="messages" class="mx-auto flex w-full max-w-[720px] flex-col gap-6"></div>
+  </main>
+
+  <!-- 画像生成スタジオ（専用画面） -->
+  <section
+    id="image-studio-view"
+    class="fixed inset-0 flex-col overflow-y-auto bg-[#F4EFE6] px-5 pt-20 pb-10 sm:px-10"
+    aria-label="画像生成スタジオ"
+  >
+    <div class="mx-auto flex w-full max-w-[920px] flex-col gap-6">
+      <div>
+        <h1 class="text-[20px] font-medium text-[#1A1A1A]">画像生成</h1>
+        <p class="mt-1 text-[13px] text-[#1A1A1A]/55">プロンプトとアスペクト比を選んで画像を生成します。</p>
+      </div>
+
+      <form id="image-studio-form" class="composer-box flex flex-col gap-3 p-4 sm:p-5">
+        <textarea
+          id="image-studio-prompt"
+          rows="2"
+          placeholder="生成したい画像を詳しく入力..."
+          class="w-full resize-none border-none bg-transparent text-[15px] leading-relaxed text-[#1A1A1A] placeholder-[#1A1A1A]/40 outline-none"
+        ></textarea>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-aspect="1:1" class="aspect-btn rounded-full bg-[#1A1A1A] px-3 py-1 text-[12px] text-[#FBF9F5] transition">1:1</button>
+            <button type="button" data-aspect="16:9" class="aspect-btn rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40">16:9</button>
+            <button type="button" data-aspect="9:16" class="aspect-btn rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40">9:16</button>
+            <button type="button" data-aspect="4:3" class="aspect-btn rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40">4:3</button>
+          </div>
+          <button
+            id="image-studio-submit"
+            type="submit"
+            class="rounded-full bg-[#1A1A1A] px-5 py-2 text-[13px] font-medium text-[#FBF9F5] transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            生成する
+          </button>
+        </div>
+      </form>
+
+      <div id="image-studio-gallery" class="grid grid-cols-1 gap-4 sm:grid-cols-2"></div>
+    </div>
+  </section>
+
+  <!-- サイト作成スタジオ（専用画面） -->
+  <section
+    id="site-studio-view"
+    class="fixed inset-0 flex-col bg-[#F4EFE6] pt-16 md:flex-row"
+    aria-label="サイト作成スタジオ"
+  >
+    <div class="flex w-full shrink-0 flex-col border-b border-[#1A1A1A]/10 bg-[#FBF9F5]/80 p-5 md:w-[340px] md:border-r md:border-b-0">
+      <h1 class="text-[18px] font-medium text-[#1A1A1A]">サイト作成</h1>
+      <p class="mt-1 text-[12.5px] text-[#1A1A1A]/55">作りたいWebサイトの内容を入力すると、単一HTMLで生成します。</p>
+      <form id="site-studio-form" class="mt-4 flex flex-1 flex-col gap-3">
+        <textarea
+          id="site-studio-prompt"
+          placeholder="例：ミニマルなカフェの公式サイト。営業時間、メニュー、アクセスを含む。"
+          class="min-h-[140px] flex-1 resize-none rounded-2xl border border-[#C8C0B4] bg-[#F4EFE6]/70 p-3.5 text-[14px] leading-relaxed text-[#1A1A1A] placeholder-[#1A1A1A]/40 outline-none focus:border-[#1A1A1A]/40"
+        ></textarea>
+        <div class="flex items-center justify-between gap-2">
+          <span id="site-studio-status" class="text-[12px] text-[#1A1A1A]/55"></span>
+          <button
+            id="site-studio-submit"
+            type="submit"
+            class="rounded-full bg-[#1A1A1A] px-5 py-2 text-[13px] font-medium text-[#FBF9F5] transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            サイトを生成
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <div class="flex min-h-0 flex-1 flex-col bg-[#EFEAE1]">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#1A1A1A]/10 bg-[#FBF9F5] px-4 py-2.5">
+        <div class="flex items-center gap-1.5">
+          <button
+            id="studio-tab-preview"
+            type="button"
+            class="rounded-full bg-[#1A1A1A] px-3 py-1 text-[12px] text-[#FBF9F5] transition"
+          >
+            プレビュー
+          </button>
+          <button
+            id="studio-tab-code"
+            type="button"
+            class="rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40"
+          >
+            コード
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button id="studio-width-desktop" type="button" class="rounded-full bg-[#1A1A1A]/10 px-2.5 py-1 text-[11.5px] text-[#1A1A1A]">PC</button>
+          <button id="studio-width-mobile" type="button" class="rounded-full px-2.5 py-1 text-[11.5px] text-[#1A1A1A]/60 hover:bg-[#1A1A1A]/[0.06]">スマホ</button>
+          <button id="studio-open-tab-btn" type="button" class="hidden rounded-full border border-[#C8C0B4] px-3 py-1 text-[11.5px] text-[#1A1A1A]/85 transition hover:border-[#1A1A1A]/40">新しいタブ</button>
+          <button id="studio-download-btn" type="button" class="hidden rounded-full border border-[#C8C0B4] px-3 py-1 text-[11.5px] text-[#1A1A1A]/85 transition hover:border-[#1A1A1A]/40">HTML保存</button>
+        </div>
+      </div>
+
+      <div class="flex min-h-0 flex-1 items-stretch justify-center overflow-auto p-3 sm:p-5">
+        <div
+          id="studio-frame-wrap"
+          class="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-[#C8C0B4] bg-white shadow-sm transition-all duration-300"
+        >
+          <iframe
+            id="studio-iframe"
+            title="生成サイトプレビュー"
+            class="h-full w-full flex-1 border-none bg-white"
+          ></iframe>
+        </div>
+        <div
+          id="studio-code-wrap"
+          class="hidden h-full w-full overflow-auto rounded-2xl border border-[#C8C0B4] bg-[#FBF9F5] p-4"
+        >
+          <pre class="m-0 font-mono text-[12.5px] leading-relaxed text-[#1A1A1A] whitespace-pre-wrap break-words"><code id="studio-code"></code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 中央 → 下部へ移動する入力ボックス -->
+  <div id="composer-wrapper">
+    <form id="chat-form" class="composer-box flex flex-col px-4 py-3 sm:px-5 sm:py-3.5">
+      <!-- 添付ファイル一覧（添付時のみ表示） -->
+      <div id="file-list" class="mb-2 hidden flex-wrap gap-1.5 px-1"></div>
+
+      <!-- 入力行：3つのボタン（左寄せ）・テキストエリア・送信ボタン -->
+      <div class="flex items-end gap-1">
+        <!-- 非表示のファイル入力（全形式・複数・無制限） -->
+        <input
+          id="file-input"
+          type="file"
+          multiple
+          class="hidden"
+          aria-label="ファイルを添付"
+        />
+
+        <!-- 左寄せの3つのボタン -->
+        <div class="flex shrink-0 items-center gap-0.5 -ml-1.5">
+          <!-- ファイル添付ボタン -->
+          <button
+            id="attach-btn"
+            type="button"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#1A1A1A]/65 transition hover:bg-[#1A1A1A]/[0.05] hover:text-[#1A1A1A]"
+            aria-label="ファイルを添付"
+            title="ファイルを添付"
+          >
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+            </svg>
+          </button>
+
+          <!-- Web検索トグルボタン -->
+          <button
+            id="search-btn"
+            type="button"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#1A1A1A]/65 transition hover:bg-[#1A1A1A]/[0.05] hover:text-[#1A1A1A]"
+            aria-label="Web検索"
+            aria-pressed="false"
+            title="Web検索"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <line x1="2" y1="12" x2="22" y2="12" />
+              <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+            </svg>
+          </button>
+
+          <!-- 深く思考トグルボタン -->
+          <button
+            id="think-btn"
+            type="button"
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#1A1A1A]/65 transition hover:bg-[#1A1A1A]/[0.05] hover:text-[#1A1A1A]"
+            aria-label="深く思考"
+            aria-pressed="false"
+            title="深く思考"
+          >
+            <svg
+              width="19"
+              height="19"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M9 18h6" />
+              <path d="M10 22h4" />
+              <path d="M12 2a7 7 0 0 0-4 12.7c.7.5 1 1.2 1 2V17h6v-.3c0-.8.3-1.5 1-2A7 7 0 0 0 12 2z" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- テキスト入力エリア -->
+        <textarea
+          id="prompt-input"
+          rows="1"
+          placeholder="Voton AIに送信..."
+          aria-label="メッセージを入力"
+          class="flex-1 py-2 pl-1 text-[15.5px] sm:text-[16px]"
+        ></textarea>
+
+        <!-- 送信ボタン -->
+        <button
+          id="send-btn"
+          type="submit"
+          class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#1A1A1A] text-[#FBF9F5] transition hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-25"
+          aria-label="送信"
+          title="送信"
+          disabled
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <line x1="12" y1="19" x2="12" y2="5" />
+            <polyline points="5 12 12 5 19 12" />
+          </svg>
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- 添付ファイルプレビュー用モーダル -->
+  <div
+    id="file-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-[#1A1A1A]/35 p-4 sm:p-8"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="file-modal-title"
+  >
+    <div class="flex max-h-[88vh] w-full max-w-[760px] flex-col overflow-hidden rounded-[28px] border border-[#C8C0B4] bg-[#FBF9F5] shadow-2xl">
+      <div class="flex items-center justify-between gap-3 border-b border-[#1A1A1A]/10 px-5 py-3.5">
+        <span id="file-modal-title" class="truncate text-[14px] font-medium text-[#1A1A1A]"></span>
+        <div class="flex shrink-0 items-center gap-2">
+          <a
+            id="file-modal-download"
+            class="rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/80 transition hover:border-[#1A1A1A]/40 hover:text-[#1A1A1A]"
+            download
+          >
+            ダウンロード
+          </a>
+          <button
+            id="file-modal-close"
+            type="button"
+            class="flex h-8 w-8 items-center justify-center rounded-full text-[#1A1A1A]/60 transition hover:bg-[#1A1A1A]/[0.06] hover:text-[#1A1A1A]"
+            aria-label="閉じる"
+          >
+            ×
+          </button>
+        </div>
+      </div>
+      <div id="file-modal-body" class="flex-1 overflow-auto p-5 text-[14px] leading-[1.7] text-[#1A1A1A]"></div>
+    </div>
+  </div>
+
+  <!-- 設定モーダル（API設定） -->
+  <div
+    id="settings-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-[#1A1A1A]/35 p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="settings-modal-title"
+  >
+    <div class="w-full max-w-[400px] overflow-hidden rounded-[24px] border border-[#C8C0B4] bg-[#FBF9F5] shadow-2xl">
+      <div class="flex items-center justify-between border-b border-[#1A1A1A]/10 px-5 py-3.5">
+        <span id="settings-modal-title" class="text-[14px] font-medium text-[#1A1A1A]">設定</span>
+        <button
+          id="settings-modal-close"
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-full text-[#1A1A1A]/60 transition hover:bg-[#1A1A1A]/[0.06] hover:text-[#1A1A1A]"
+          aria-label="閉じる"
+        >
+          ×
+        </button>
+      </div>
+      <div class="p-5">
+        <p id="api-key-notice" class="mb-3 hidden text-[13px] font-medium text-[#1A1A1A]">APIを入力してください</p>
+        <label for="api-key-input" class="mb-1.5 block text-[12px] font-medium text-[#1A1A1A]/70">APIキー</label>
+        <input
+          id="api-key-input"
+          type="password"
+          placeholder="APIキーを入力"
+          class="w-full rounded-xl border border-[#C8C0B4] bg-[#F4EFE6] px-3 py-2 text-[13px] text-[#1A1A1A] placeholder-[#1A1A1A]/35 outline-none focus:border-[#1A1A1A]/40"
+        />
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const defaultApiKey = "";
+    const modelMenuBtn = document.getElementById("model-menu-btn");
+    const modelMenuPanel = document.getElementById("model-menu-panel");
+    const modelMenuLabel = document.getElementById("model-menu-label");
+    const modelOptionsList = document.getElementById("model-options-list");
+    const modelOptionButtons = Array.from(modelOptionsList.querySelectorAll(".model-option"));
+    const apiKeyInput = document.getElementById("api-key-input");
+    const apiKeyNotice = document.getElementById("api-key-notice");
+    const ghostModeBtn = document.getElementById("ghost-mode-btn");
+    let isGhostModeEnabled = false;
+    ghostModeBtn.addEventListener("click", () => {
+      isGhostModeEnabled = !isGhostModeEnabled;
+      document.body.classList.toggle("ghost-mode", isGhostModeEnabled);
+      ghostModeBtn.classList.toggle("active", isGhostModeEnabled);
+      ghostModeBtn.setAttribute("aria-pressed", String(isGhostModeEnabled));
+    });
+    const sidebarToggleBtn = document.getElementById("sidebar-toggle-btn");
+    const sidebarCloseBtn = document.getElementById("sidebar-close-btn");
+    const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+    const newChatBtn = document.getElementById("new-chat-btn");
+    const modeChatBtn = document.getElementById("mode-chat-btn");
+    const modeImageBtn = document.getElementById("mode-image-btn");
+    const modeSiteBtn = document.getElementById("mode-site-btn");
+    const historyListEl = document.getElementById("history-list");
+    const openSettingsBtn = document.getElementById("open-settings-btn");
+    const settingsModal = document.getElementById("settings-modal");
+    const settingsModalClose = document.getElementById("settings-modal-close");
+
+    let selectedModel = "gemini-3-flash-preview";
+    let customApiKey = defaultApiKey;
+
+    // Geminiのプレビュー環境かどうかを判定（iframe/srcdocやreferrerも考慮）
+    function isGeminiPreviewEnv() {
+      const candidates = [
+        window.location.hostname || "",
+        window.location.href || "",
+        document.referrer || "",
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      if (window.location.protocol === "about:" || window.location.protocol === "blob:") {
+        return true;
+      }
+
+      return (
+        candidates.includes("usercontent.goog") ||
+        candidates.includes("gemini.google.com") ||
+        candidates.includes("aistudio.google.com") ||
+        candidates.includes("ai.studio")
+      );
+    }
+
+    // APIキーの有無に応じてモデル選択の表示・非表示を切り替え（警告なし）
+    function updateModelMenuVisibility() {
+      const hasApiKey = customApiKey.trim().length > 0;
+      if (hasApiKey) {
+        modelMenuBtn.classList.remove("hidden");
+        modelMenuBtn.classList.add("flex");
+        apiKeyNotice.classList.add("hidden");
+      } else {
+        modelMenuBtn.classList.add("hidden");
+        modelMenuBtn.classList.remove("flex");
+        modelMenuPanel.classList.add("hidden");
+        modelMenuBtn.setAttribute("aria-expanded", "false");
+      }
+    }
+
+    function getTextApiUrl() {
+      const key = customApiKey.trim() || defaultApiKey;
+      return `https://generativelanguage.googleapis.com/v1beta/models/${selectedModel}:generateContent?key=${key}`;
+    }
+
+    function getImageApiUrl() {
+      const key = customApiKey.trim() || defaultApiKey;
+      return `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${key}`;
+    }
+
+    modelMenuBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isOpen = !modelMenuPanel.classList.contains("hidden");
+      modelMenuPanel.classList.toggle("hidden", isOpen);
+      modelMenuBtn.setAttribute("aria-expanded", String(!isOpen));
+    });
+
+    modelMenuPanel.addEventListener("click", (e) => {
+      e.stopPropagation();
+    });
+
+    modelOptionButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedModel = btn.dataset.value;
+        const label = btn.querySelector("span")?.textContent || selectedModel;
+        modelMenuLabel.textContent = label;
+
+        modelOptionButtons.forEach((b) => {
+          const check = b.querySelector(".check");
+          if (check) check.classList.toggle("hidden", b !== btn);
+        });
+
+        modelMenuPanel.classList.add("hidden");
+        modelMenuBtn.setAttribute("aria-expanded", "false");
+      });
+    });
+
+    apiKeyInput.addEventListener("input", () => {
+      customApiKey = apiKeyInput.value;
+      updateModelMenuVisibility();
+    });
+
+    // 初期表示：API入力前はモデル選択を非表示にし、プレビュー外のみ「APIを入力してください」を表示
+    updateModelMenuVisibility();
+    if (!isGeminiPreviewEnv() && !customApiKey.trim()) {
+      apiKeyNotice.classList.remove("hidden");
+      openSettingsModal();
+    }
+
+    // 左サイドバー開閉
+    function setSidebarOpen(open) {
+      document.body.classList.toggle("sidebar-open", open);
+    }
+    sidebarToggleBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setSidebarOpen(!document.body.classList.contains("sidebar-open"));
+    });
+    sidebarCloseBtn.addEventListener("click", () => setSidebarOpen(false));
+    sidebarBackdrop.addEventListener("click", () => setSidebarOpen(false));
+
+    // 設定モーダル開閉
+    function openSettingsModal() {
+      setSidebarOpen(false);
+      settingsModal.classList.remove("hidden");
+      settingsModal.classList.add("flex");
+    }
+    function closeSettingsModal() {
+      settingsModal.classList.add("hidden");
+      settingsModal.classList.remove("flex");
+    }
+    openSettingsBtn.addEventListener("click", openSettingsModal);
+    settingsModalClose.addEventListener("click", closeSettingsModal);
+    settingsModal.addEventListener("click", (e) => {
+      if (e.target === settingsModal) closeSettingsModal();
+    });
+
+    // 会話履歴管理（サイドバー）
+    const chatSessions = [];
+    let currentSessionId = null;
+    // ワークスペースモード（chat / image / site）
+    let currentMode = "chat";
+
+    function setWorkspaceMode(mode) {
+      currentMode = mode;
+      modeChatBtn.classList.toggle("active", mode === "chat");
+      modeImageBtn.classList.toggle("active", mode === "image");
+      modeSiteBtn.classList.toggle("active", mode === "site");
+
+      document.body.classList.toggle("mode-image", mode === "image");
+      document.body.classList.toggle("mode-site", mode === "site");
+
+      if (mode === "image") {
+        document.body.classList.remove("has-site-preview");
+        document.getElementById("image-studio-prompt")?.focus();
+      } else if (mode === "site") {
+        document.body.classList.remove("has-site-preview");
+        document.getElementById("site-studio-prompt")?.focus();
+      } else {
+        promptInput.placeholder = "Voton AIに送信...";
+        promptInput.focus();
+      }
+
+      setSidebarOpen(false);
+    }
+
+    modeChatBtn.addEventListener("click", () => setWorkspaceMode("chat"));
+    modeImageBtn.addEventListener("click", () => setWorkspaceMode("image"));
+    modeSiteBtn.addEventListener("click", () => setWorkspaceMode("site"));
+    function renderHistoryList() {
+      historyListEl.innerHTML = "";
+      if (chatSessions.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "px-2 py-2 text-[12px] text-[#1A1A1A]/40";
+        empty.textContent = "まだ履歴はありません";
+        historyListEl.appendChild(empty);
+        return;
+      }
+
+      [...chatSessions].reverse().forEach((session) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "history-item" + (session.id === currentSessionId ? " active" : "");
+        btn.textContent = session.title || "新しいチャット";
+        btn.title = session.title || "新しいチャット";
+        btn.addEventListener("click", () => {
+          loadSession(session.id);
+          setSidebarOpen(false);
+        });
+        historyListEl.appendChild(btn);
+      });
+    }
+
+    function saveCurrentSessionSnapshot() {
+      if (!currentSessionId) return;
+      const session = chatSessions.find((s) => s.id === currentSessionId);
+      if (session) {
+        session.html = messagesEl.innerHTML;
+        session.history = [...conversationHistory];
+      }
+    }
+
+    function startNewChat() {
+      saveCurrentSessionSnapshot();
+      currentSessionId = null;
+      conversationHistory.length = 0;
+      messagesEl.innerHTML = "";
+      document.body.classList.remove("has-messages");
+      document.body.classList.remove("has-site-preview");
+      setWorkspaceMode("chat");
+      renderHistoryList();
+      setSidebarOpen(false);
+      promptInput.focus();
+    }
+
+    function loadSession(id) {
+      const target = chatSessions.find((s) => s.id === id);
+      if (!target) return;
+      saveCurrentSessionSnapshot();
+      currentSessionId = target.id;
+      conversationHistory.length = 0;
+      conversationHistory.push(...target.history);
+      messagesEl.innerHTML = target.html;
+      document.body.classList.toggle("has-messages", conversationHistory.length > 0 || messagesEl.children.length > 0);
+      renderHistoryList();
+      scrollToBottom();
+    }
+
+    newChatBtn.addEventListener("click", startNewChat);
+    renderHistoryList();
+
+    const chatScroll = document.getElementById("chat-scroll");
+    const messagesEl = document.getElementById("messages");
+    const chatForm = document.getElementById("chat-form");
+    const promptInput = document.getElementById("prompt-input");
+    const attachBtn = document.getElementById("attach-btn");
+    const searchBtn = document.getElementById("search-btn");
+    const thinkBtn = document.getElementById("think-btn");
+    const fileInput = document.getElementById("file-input");
+    const fileListEl = document.getElementById("file-list");
+    const sendBtn = document.getElementById("send-btn");
+    const fileModal = document.getElementById("file-modal");
+    const fileModalTitle = document.getElementById("file-modal-title");
+    const fileModalBody = document.getElementById("file-modal-body");
+    const fileModalClose = document.getElementById("file-modal-close");
+    const fileModalDownload = document.getElementById("file-modal-download");
+
+    const sitePreviewPane = document.getElementById("site-preview-pane");
+    const paneTabPreview = document.getElementById("pane-tab-preview");
+    const paneTabCode = document.getElementById("pane-tab-code");
+    const paneOpenTabBtn = document.getElementById("pane-open-tab-btn");
+    const paneCloseBtn = document.getElementById("pane-close-btn");
+    const paneIframe = document.getElementById("pane-iframe");
+    const paneCodeWrap = document.getElementById("pane-code-wrap");
+    const paneCode = document.getElementById("pane-code");
+
+    // HTMLを新しいタブで開く共通関数
+    function openHtmlInNewTab(html) {
+      if (!html) return;
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      window.open(url, "_blank", "noopener,noreferrer");
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    }
+
+    // 左プレビューペインのタブ切り替え
+    function setPaneMode(mode) {
+      if (mode === "code") {
+        paneIframe.classList.add("hidden");
+        paneCodeWrap.classList.remove("hidden");
+        paneTabCode.className = "rounded-full bg-[#1A1A1A] px-3 py-1 text-[12px] text-[#FBF9F5] transition";
+        paneTabPreview.className = "rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40 hover:text-[#1A1A1A]";
+      } else {
+        paneCodeWrap.classList.add("hidden");
+        paneIframe.classList.remove("hidden");
+        paneTabPreview.className = "rounded-full bg-[#1A1A1A] px-3 py-1 text-[12px] text-[#FBF9F5] transition";
+        paneTabCode.className = "rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40 hover:text-[#1A1A1A]";
+      }
+    }
+
+    function openSitePreviewPane(code, mode = "code") {
+      document.body.classList.add("has-site-preview");
+      paneCode.textContent = code;
+      paneCodeWrap.scrollTop = paneCodeWrap.scrollHeight;
+      if (mode === "preview") {
+        paneIframe.srcdoc = code;
+      }
+      setPaneMode(mode);
+    }
+
+    paneTabPreview.addEventListener("click", () => {
+      paneIframe.srcdoc = paneCode.textContent || "";
+      setPaneMode("preview");
+    });
+    paneTabCode.addEventListener("click", () => setPaneMode("code"));
+    paneOpenTabBtn.addEventListener("click", () => {
+      openHtmlInNewTab(paneCode.textContent || "");
+    });
+    paneCloseBtn.addEventListener("click", () => {
+      document.body.classList.remove("has-site-preview");
+    });
+
+    // 添付ファイル配列（制限なし）
+    let attachedFiles = [];
+    // プレビュー用ObjectURL管理
+    let currentModalUrl = null;
+    // 手動検索モードフラグ
+    let isSearchEnabled = false;
+    // 深く思考モードフラグ
+    let isDeepThinkEnabled = false;
+    // Maxモードフラグ（思考ボタン長押し 0.6s）
+    let isMaxModeEnabled = false;
+    // Ultra Maxモードフラグ（思考ボタンさらに長押し 1.5s：紫色発光）
+    let isUltraMaxModeEnabled = false;
+    // Obsidian Darkモードフラグ（思考ボタンさらに＋2秒＝3.5s：漆黒＋ダークテーマ）
+    let isDarkMaxModeEnabled = false;
+    // 生成中フラグ
+    let isGenerating = false;
+    // 会話履歴
+    const conversationHistory = [];
+
+    // 送信ボタンの有効/無効を切り替え
+    function updateSendButton() {
+      const hasText = promptInput.value.trim().length > 0;
+      const hasFiles = attachedFiles.length > 0;
+      sendBtn.disabled = isGenerating || (!hasText && !hasFiles);
+    }
+
+    // テキストエリアの高さを自動調整
+    function resizeTextarea() {
+      promptInput.style.height = "auto";
+      promptInput.style.height = Math.min(promptInput.scrollHeight, 200) + "px";
+    }
+
+    // 自動でWeb検索が必要かどうかを簡易判定
+    function shouldAutoSearch(text) {
+      if (!text) return false;
+      return /(最新|今日|明日|ニュース|天気|株価|調べ|検索|現在|今|速報|202\d)/.test(text);
+    }
+
+    // 添付ファイルチップの描画（画像の場合は常にサムネイル表示）
+    function renderAttachedFiles() {
+      fileListEl.innerHTML = "";
+      if (attachedFiles.length === 0) {
+        fileListEl.classList.add("hidden");
+        fileListEl.classList.remove("flex");
+        updateSendButton();
+        return;
+      }
+
+      fileListEl.classList.remove("hidden");
+      fileListEl.classList.add("flex");
+
+      attachedFiles.forEach((file, index) => {
+        const isImage = (file.type || "").startsWith("image/");
+
+        if (isImage) {
+          const thumbWrap = document.createElement("div");
+          thumbWrap.className = "relative shrink-0 overflow-hidden rounded-2xl border border-[#1A1A1A]/12 bg-[#F4EFE6]";
+
+          const img = document.createElement("img");
+          const previewUrl = URL.createObjectURL(file);
+          img.src = previewUrl;
+          img.alt = file.name;
+          img.className = "block h-16 w-16 cursor-pointer object-cover";
+          img.title = `${file.name} を開く`;
+          img.addEventListener("click", () => openFilePreview(file));
+
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className =
+            "absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#1A1A1A]/75 text-[11px] leading-none text-[#FBF9F5] transition hover:bg-[#1A1A1A]";
+          removeBtn.setAttribute("aria-label", `${file.name}を削除`);
+          removeBtn.textContent = "×";
+          removeBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            URL.revokeObjectURL(previewUrl);
+            attachedFiles.splice(index, 1);
+            renderAttachedFiles();
+          });
+
+          thumbWrap.appendChild(img);
+          thumbWrap.appendChild(removeBtn);
+          fileListEl.appendChild(thumbWrap);
+        } else {
+          const chip = document.createElement("div");
+          chip.className =
+            "flex max-w-[240px] items-center gap-1.5 rounded-full border border-[#1A1A1A]/10 bg-[#F4EFE6] px-3 py-1 text-[12px] text-[#1A1A1A]/85";
+
+          const name = document.createElement("span");
+          name.className = "truncate";
+          name.textContent = file.name;
+
+          const removeBtn = document.createElement("button");
+          removeBtn.type = "button";
+          removeBtn.className =
+            "ml-0.5 text-[#1A1A1A]/45 transition hover:text-[#1A1A1A]";
+          removeBtn.setAttribute("aria-label", `${file.name}を削除`);
+          removeBtn.textContent = "×";
+          removeBtn.addEventListener("click", () => {
+            attachedFiles.splice(index, 1);
+            renderAttachedFiles();
+          });
+
+          chip.appendChild(name);
+          chip.appendChild(removeBtn);
+          fileListEl.appendChild(chip);
+        }
+      });
+
+      updateSendButton();
+    }
+
+    // ファイルをBase64に変換（画像・PDF等のインライン送信に対応）
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || "");
+          const base64 = result.includes(",") ? result.split(",")[1] : result;
+          resolve(base64);
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // テキスト系ファイルを文字列として読み取る
+    function readFileAsText(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsText(file);
+      });
+    }
+
+    // 添付ファイルをGemini APIのparts形式へ変換
+    async function buildPartsFromInputs(text, files) {
+      const parts = [];
+      if (text) {
+        parts.push({ text });
+      }
+
+      for (const file of files) {
+        const mime = file.type || "application/octet-stream";
+        // 画像・PDF・音声・動画などGeminiが直接受け取れる形式
+        if (
+          mime.startsWith("image/") ||
+          mime.startsWith("audio/") ||
+          mime.startsWith("video/") ||
+          mime === "application/pdf"
+        ) {
+          try {
+            const data = await readFileAsBase64(file);
+            parts.push({
+              inlineData: {
+                mimeType: mime,
+                data,
+              },
+            });
+          } catch (_) {
+            parts.push({ text: `\n[添付ファイル: ${file.name}]` });
+          }
+        } else if (
+          mime.startsWith("text/") ||
+          mime === "application/json" ||
+          mime === "application/xml" ||
+          /\.(txt|md|csv|json|js|ts|py|html|css|xml|yaml|yml|log)$/i.test(file.name)
+        ) {
+          try {
+            const content = await readFileAsText(file);
+            parts.push({
+              text: `\n[添付ファイル: ${file.name}]\n${content}`,
+            });
+          } catch (_) {
+            parts.push({ text: `\n[添付ファイル: ${file.name}]` });
+          }
+        } else {
+          // その他の任意ファイルも情報として含める
+          parts.push({
+            text: `\n[添付ファイル: ${file.name} (${mime}, ${file.size} bytes)]`,
+          });
+        }
+      }
+
+      return parts;
+    }
+
+    // 最下部へ滑らかにスクロール
+    function scrollToBottom() {
+      chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+
+    // HTMLエスケープ
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    // インライン装飾（太字・斜体・打ち消し・下線・蛍光ペン下線・コード・リンク）
+    function formatInlineMarkdown(text) {
+      let s = text;
+      const codeTokens = [];
+
+      // インラインコードを退避
+      s = s.replace(/`([^`\n]+)`/g, (_, code) => {
+        const key = `\u0000CODE${codeTokens.length}\u0000`;
+        codeTokens.push(`<code>${code}</code>`);
+        return key;
+      });
+
+      // リンク [label](url)
+      s = s.replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+      );
+
+      // 蛍光ペン下線バリエーション
+      s = s.replace(/==([^=\n]+)==/g, '<span class="marker-yellow">$1</span>');
+      s = s.replace(
+        /\{\{marker:(#[0-9a-fA-F]{3,8}|rgba?\([^)]+\)|[a-zA-Z]+):([^}]+)\}\}/g,
+        '<span style="background:linear-gradient(transparent 58%, $1 58%);padding:0 2px;border-radius:2px;">$2</span>'
+      );
+      s = s.replace(/\{\{green:([^}]+)\}\}/g, '<span class="marker-green">$1</span>');
+      s = s.replace(/\{\{blue:([^}]+)\}\}/g, '<span class="marker-blue">$1</span>');
+      s = s.replace(/\{\{pink:([^}]+)\}\}/g, '<span class="marker-pink">$1</span>');
+      s = s.replace(/\{\{orange:([^}]+)\}\}/g, '<span class="marker-orange">$1</span>');
+      s = s.replace(/\{\{purple:([^}]+)\}\}/g, '<span class="marker-purple">$1</span>');
+      s = s.replace(/\{\{gray:([^}]+)\}\}/g, '<span class="marker-gray">$1</span>');
+      s = s.replace(/\+\+([^+\n]+)\+\+/g, '<span class="marker-green">$1</span>');
+
+      // 下線バリエーション（波線・二重線・点線）
+      s = s.replace(/\{\{wavy:([^}]+)\}\}/g, '<span class="u-wavy">$1</span>');
+      s = s.replace(/\{\{double:([^}]+)\}\}/g, '<span class="u-double">$1</span>');
+      s = s.replace(/\{\{dotted:([^}]+)\}\}/g, '<span class="u-dotted">$1</span>');
+
+      // 囲み・タグ・キー表記・補足文字
+      s = s.replace(/\{\{box:([^}]+)\}\}/g, '<span class="md-box">$1</span>');
+      s = s.replace(/\{\{tag:([^}]+)\}\}/g, '<span class="md-tag">$1</span>');
+      s = s.replace(/\{\{kbd:([^}]+)\}\}/g, '<kbd class="md-kbd">$1</kbd>');
+      s = s.replace(/\{\{small:([^}]+)\}\}/g, '<span class="md-small">$1</span>');
+
+      // 打ち消し線・下線・太字・斜体
+      s = s.replace(/~~([^~\n]+)~~/g, "<del>$1</del>");
+      s = s.replace(/__([^_\n]+)__/g, "<u>$1</u>");
+      s = s.replace(/\*\*([^\*\n]+)\*\*/g, "<strong>$1</strong>");
+      s = s.replace(/(^|[^\*])\*([^\*\n]+)\*(?!\*)/g, "$1<em>$2</em>");
+
+      // 退避したインラインコードを復元
+      codeTokens.forEach((html, idx) => {
+        s = s.replace(`\u0000CODE${idx}\u0000`, html);
+      });
+
+      return s;
+    }
+
+    // ブロック装飾を含むMarkdownレンダリング（末尾に黒い点を置けるようにする）
+    function renderRichTextWithDot(rawText, showDot) {
+      const codeBlocks = [];
+
+      // フェンス付きコードブロックを退避（svg はチャット内プレビュー、html は左プレビューペイン専用）
+      let processed = String(rawText).replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, langRaw, codeRaw) => {
+        const lang = (langRaw || "").toLowerCase();
+        const key = `\u0000BLOCK${codeBlocks.length}\u0000`;
+        const cleanCode = codeRaw.replace(/\n$/, "");
+        const escapedCode = escapeHtml(cleanCode);
+
+        if (lang === "svg") {
+          codeBlocks.push(
+            `<div class="preview-card">` +
+              `<div class="preview-card-bar"><span>SVG</span><button type="button" class="preview-toggle-btn" onclick="this.closest('.preview-card').classList.toggle('show-code');this.textContent=this.closest('.preview-card').classList.contains('show-code')?'プレビュー':'コード';">コード</button></div>` +
+              `<div class="preview-stage">${cleanCode}</div>` +
+              `<pre class="preview-code"><code>${escapedCode}</code></pre>` +
+            `</div>`
+          );
+        } else if (lang === "html") {
+          codeBlocks.push("");
+        } else {
+          codeBlocks.push(`<pre><code>${escapedCode}</code></pre>`);
+        }
+        return key;
+      });
+
+      // ストリーミング途中で未閉じの ```html がある場合もチャット内には出さない
+      processed = processed.replace(/```html\b[\s\S]*$/i, () => {
+        const key = `\u0000BLOCK${codeBlocks.length}\u0000`;
+        codeBlocks.push("");
+        return key;
+      });
+
+      // ストリーミング途中で未閉じの ```svg がある場合はコードを見せず即プレビュー枠にする
+      processed = processed.replace(/```svg\b[\s\S]*$/i, () => {
+        const key = `\u0000BLOCK${codeBlocks.length}\u0000`;
+        codeBlocks.push(
+          `<div class="preview-card">` +
+            `<div class="preview-card-bar"><span>SVG</span></div>` +
+            `<div class="preview-stage" style="min-height:110px;color:rgba(26,26,26,0.55);font-size:13px;"><span class="black-dot" aria-hidden="true"></span></div>` +
+          `</div>`
+        );
+        return key;
+      });
+
+      // 画像生成プレースホルダー {{image:プロンプト}} を退避してカード化
+      processed = processed.replace(/\{\{image:([^}]+)\}\}/g, (_, promptText) => {
+        const key = `\u0000BLOCK${codeBlocks.length}\u0000`;
+        const safePrompt = escapeHtml(promptText.trim());
+        codeBlocks.push(
+          `<div class="gen-image-card" data-image-prompt="${safePrompt}">` +
+            `<div class="gen-image-loading"><span class="black-dot" aria-hidden="true"></span><span>画像を生成中...</span></div>` +
+          `</div>`
+        );
+        return key;
+      });
+
+      // ストリーミング途中で未閉じの {{image:... や {{imag などの断片を見せず即枠＋アニメーション表示
+      processed = processed.replace(/\{\{i(?:m(?:a(?:g(?:e(?::[\s\S]*)?)?)?)?)?$/, () => {
+        const key = `\u0000BLOCK${codeBlocks.length}\u0000`;
+        codeBlocks.push(
+          `<div class="gen-image-card">` +
+            `<div class="gen-image-loading"><span class="black-dot" aria-hidden="true"></span><span>画像を生成中...</span></div>` +
+          `</div>`
+        );
+        return key;
+      });
+
+      const escaped = escapeHtml(processed);
+      const lines = escaped.split("\n");
+      const renderedLines = lines.map((line) => {
+        if (/^\u0000BLOCK\d+\u0000$/.test(line.trim())) {
+          return line;
+        }
+        if (/^#{4,6}\s+/.test(line)) {
+          const level = line.match(/^(#{4,6})/)[1].length;
+          return `<h${level}>${formatInlineMarkdown(line.replace(/^#{4,6}\s+/, ""))}</h${level}>`;
+        }
+        if (/^###\s+/.test(line)) {
+          return `<h3>${formatInlineMarkdown(line.replace(/^###\s+/, ""))}</h3>`;
+        }
+        if (/^##\s+/.test(line)) {
+          return `<h2>${formatInlineMarkdown(line.replace(/^##\s+/, ""))}</h2>`;
+        }
+        if (/^#\s+/.test(line)) {
+          return `<h1>${formatInlineMarkdown(line.replace(/^#\s+/, ""))}</h1>`;
+        }
+        if (/^---+$/.test(line.trim())) {
+          return `<hr class="md-hr" />`;
+        }
+        if (/^&gt;!\s?/.test(line)) {
+          return `<div class="md-callout">${formatInlineMarkdown(line.replace(/^&gt;!\s?/, ""))}</div>`;
+        }
+        if (/^&gt;\s?/.test(line)) {
+          return `<blockquote>${formatInlineMarkdown(line.replace(/^&gt;\s?/, ""))}</blockquote>`;
+        }
+        if (/^[-*]\s+/.test(line)) {
+          return `<div class="md-li"><span class="md-li-dot" aria-hidden="true"></span><span>${formatInlineMarkdown(line.replace(/^[-*]\s+/, ""))}</span></div>`;
+        }
+        return formatInlineMarkdown(line);
+      });
+
+      let html = renderedLines.join("\n");
+      // ブロック要素の直後の余分な改行を整理
+      html = html.replace(/(<\/(?:h1|h2|h3|h4|h5|h6|blockquote|pre|div)>|<hr class="md-hr" \/>)\n/g, "$1");
+
+      // 退避したコードブロックを復元
+      codeBlocks.forEach((blockHtml, idx) => {
+        html = html.replace(`\u0000BLOCK${idx}\u0000`, blockHtml);
+      });
+
+      if (showDot) {
+        html += '<span class="black-dot" aria-hidden="true"></span>';
+      }
+      return html;
+    }
+
+    // 添付ファイルをモーダルでプレビュー表示
+    async function openFilePreview(file) {
+      if (currentModalUrl) {
+        URL.revokeObjectURL(currentModalUrl);
+        currentModalUrl = null;
+      }
+
+      const url = URL.createObjectURL(file);
+      currentModalUrl = url;
+
+      fileModalTitle.textContent = file.name;
+      fileModalDownload.href = url;
+      fileModalDownload.download = file.name;
+      fileModalBody.innerHTML = "";
+
+      const mime = file.type || "";
+
+      if (mime.startsWith("image/")) {
+        const attachIdx = attachedFiles.indexOf(file);
+        let isMarkupMode = false;
+        let strokeColor = "#E53935";
+        let strokeWidth = 5;
+        let isDrawing = false;
+        const undoStack = [];
+
+        const toolbar = document.createElement("div");
+        toolbar.className = "mb-3 flex flex-wrap items-center justify-between gap-2";
+
+        const leftTools = document.createElement("div");
+        leftTools.className = "flex flex-wrap items-center gap-1.5";
+
+        const markupToggleBtn = document.createElement("button");
+        markupToggleBtn.type = "button";
+        markupToggleBtn.className =
+          "rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] font-medium text-[#1A1A1A]/85 transition hover:border-[#1A1A1A]/40 hover:text-[#1A1A1A]";
+        markupToggleBtn.textContent = "マークアップ";
+
+        const drawControls = document.createElement("div");
+        drawControls.className = "hidden flex-wrap items-center gap-1.5";
+
+        const colors = [
+          { hex: "#E53935", label: "赤" },
+          { hex: "#FBC02D", label: "黄" },
+          { hex: "#1E88E5", label: "青" },
+          { hex: "#1A1A1A", label: "黒" },
+          { hex: "#FFFFFF", label: "白" },
+        ];
+        const colorBtns = [];
+        colors.forEach(({ hex, label }) => {
+          const cb = document.createElement("button");
+          cb.type = "button";
+          cb.title = label;
+          cb.setAttribute("aria-label", label);
+          cb.className =
+            "h-6 w-6 rounded-full border transition" +
+            (hex === strokeColor ? " scale-110 border-[#1A1A1A] ring-2 ring-[#1A1A1A]/20" : " border-[#C8C0B4]");
+          cb.style.backgroundColor = hex;
+          cb.addEventListener("click", () => {
+            strokeColor = hex;
+            colorBtns.forEach((b) => {
+              b.className = "h-6 w-6 rounded-full border border-[#C8C0B4] transition";
+            });
+            cb.className = "h-6 w-6 scale-110 rounded-full border border-[#1A1A1A] ring-2 ring-[#1A1A1A]/20 transition";
+          });
+          colorBtns.push(cb);
+          drawControls.appendChild(cb);
+        });
+
+        const sizeInput = document.createElement("input");
+        sizeInput.type = "range";
+        sizeInput.min = "2";
+        sizeInput.max = "20";
+        sizeInput.value = String(strokeWidth);
+        sizeInput.title = "ペンの太さ";
+        sizeInput.className = "ml-1 w-20 accent-[#1A1A1A]";
+        sizeInput.addEventListener("input", () => {
+          strokeWidth = Number(sizeInput.value);
+        });
+        drawControls.appendChild(sizeInput);
+
+        const undoBtn = document.createElement("button");
+        undoBtn.type = "button";
+        undoBtn.className =
+          "rounded-full border border-[#C8C0B4] px-2.5 py-1 text-[11.5px] text-[#1A1A1A]/80 transition hover:border-[#1A1A1A]/40";
+        undoBtn.textContent = "戻す";
+
+        const clearBtn = document.createElement("button");
+        clearBtn.type = "button";
+        clearBtn.className =
+          "rounded-full border border-[#C8C0B4] px-2.5 py-1 text-[11.5px] text-[#1A1A1A]/80 transition hover:border-[#1A1A1A]/40";
+        clearBtn.textContent = "クリア";
+
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className =
+          "hidden rounded-full bg-[#1A1A1A] px-3.5 py-1 text-[12px] font-medium text-[#FBF9F5] transition hover:opacity-85";
+        saveBtn.textContent = attachIdx >= 0 ? "保存して反映" : "ダウンロード用で反映";
+
+        drawControls.appendChild(undoBtn);
+        drawControls.appendChild(clearBtn);
+        leftTools.appendChild(markupToggleBtn);
+        leftTools.appendChild(drawControls);
+        toolbar.appendChild(leftTools);
+        toolbar.appendChild(saveBtn);
+        fileModalBody.appendChild(toolbar);
+
+        const stage = document.createElement("div");
+        stage.className = "flex justify-center";
+
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = file.name;
+        img.className = "mx-auto max-h-[65vh] w-auto rounded-2xl object-contain";
+        stage.appendChild(img);
+
+        const canvas = document.createElement("canvas");
+        canvas.className =
+          "hidden mx-auto max-h-[65vh] max-w-full cursor-crosshair rounded-2xl border border-[#C8C0B4] bg-white touch-none";
+        stage.appendChild(canvas);
+        fileModalBody.appendChild(stage);
+
+        const ctx = canvas.getContext("2d");
+
+        function initCanvasFromImage() {
+          canvas.width = img.naturalWidth || img.width || 800;
+          canvas.height = img.naturalHeight || img.height || 600;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          undoStack.length = 0;
+          undoStack.push(canvas.toDataURL("image/png"));
+        }
+
+        function getCanvasPoint(e) {
+          const rect = canvas.getBoundingClientRect();
+          const scaleX = canvas.width / rect.width;
+          const scaleY = canvas.height / rect.height;
+          return {
+            x: (e.clientX - rect.left) * scaleX,
+            y: (e.clientY - rect.top) * scaleY,
+          };
+        }
+
+        canvas.addEventListener("pointerdown", (e) => {
+          if (!isMarkupMode) return;
+          isDrawing = true;
+          canvas.setPointerCapture(e.pointerId);
+          const { x, y } = getCanvasPoint(e);
+          const scale = Math.max(1, canvas.width / 800);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.strokeStyle = strokeColor;
+          ctx.lineWidth = strokeWidth * scale;
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+        });
+
+        canvas.addEventListener("pointermove", (e) => {
+          if (!isDrawing) return;
+          const { x, y } = getCanvasPoint(e);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+        });
+
+        function endStroke() {
+          if (!isDrawing) return;
+          isDrawing = false;
+          ctx.closePath();
+          undoStack.push(canvas.toDataURL("image/png"));
+          if (undoStack.length > 20) undoStack.shift();
+        }
+        canvas.addEventListener("pointerup", endStroke);
+        canvas.addEventListener("pointercancel", endStroke);
+
+        undoBtn.addEventListener("click", () => {
+          if (undoStack.length <= 1) return;
+          undoStack.pop();
+          const prev = new Image();
+          prev.onload = () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(prev, 0, 0, canvas.width, canvas.height);
+          };
+          prev.src = undoStack[undoStack.length - 1];
+        });
+
+        clearBtn.addEventListener("click", () => {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          undoStack.length = 0;
+          undoStack.push(canvas.toDataURL("image/png"));
+        });
+
+        markupToggleBtn.addEventListener("click", () => {
+          isMarkupMode = !isMarkupMode;
+          if (isMarkupMode) {
+            if (img.complete) {
+              initCanvasFromImage();
+            } else {
+              img.addEventListener("load", initCanvasFromImage, { once: true });
+            }
+            img.classList.add("hidden");
+            canvas.classList.remove("hidden");
+            drawControls.classList.remove("hidden");
+            drawControls.classList.add("flex");
+            saveBtn.classList.remove("hidden");
+            markupToggleBtn.textContent = "キャンセル";
+            markupToggleBtn.className =
+              "rounded-full bg-[#1A1A1A]/10 px-3 py-1 text-[12px] font-medium text-[#1A1A1A] transition hover:bg-[#1A1A1A]/15";
+          } else {
+            canvas.classList.add("hidden");
+            img.classList.remove("hidden");
+            drawControls.classList.add("hidden");
+            drawControls.classList.remove("flex");
+            saveBtn.classList.add("hidden");
+            markupToggleBtn.textContent = "マークアップ";
+            markupToggleBtn.className =
+              "rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] font-medium text-[#1A1A1A]/85 transition hover:border-[#1A1A1A]/40 hover:text-[#1A1A1A]";
+          }
+        });
+
+        saveBtn.addEventListener("click", () => {
+          canvas.toBlob((blob) => {
+            if (!blob) return;
+            const baseName = file.name.replace(/\.[^.]+$/, "");
+            const newFile = new File([blob], `${baseName}-markup.png`, { type: "image/png" });
+            if (attachIdx >= 0) {
+              attachedFiles[attachIdx] = newFile;
+              renderAttachedFiles();
+              closeFileModal();
+            } else {
+              if (currentModalUrl) URL.revokeObjectURL(currentModalUrl);
+              const updatedUrl = URL.createObjectURL(newFile);
+              currentModalUrl = updatedUrl;
+              img.src = updatedUrl;
+              fileModalDownload.href = updatedUrl;
+              fileModalDownload.download = newFile.name;
+              markupToggleBtn.click();
+            }
+          }, "image/png");
+        });
+      } else if (mime === "application/pdf") {
+        const iframe = document.createElement("iframe");
+        iframe.src = url;
+        iframe.className = "h-[70vh] w-full rounded-xl border border-[#1A1A1A]/10";
+        fileModalBody.appendChild(iframe);
+      } else if (mime.startsWith("video/")) {
+        const video = document.createElement("video");
+        video.src = url;
+        video.controls = true;
+        video.className = "mx-auto max-h-[70vh] w-full rounded-2xl";
+        fileModalBody.appendChild(video);
+      } else if (mime.startsWith("audio/")) {
+        const audio = document.createElement("audio");
+        audio.src = url;
+        audio.controls = true;
+        audio.className = "w-full";
+        fileModalBody.appendChild(audio);
+      } else if (
+        mime.startsWith("text/") ||
+        mime === "application/json" ||
+        mime === "application/xml" ||
+        /\.(txt|md|csv|json|js|ts|py|html|css|xml|yaml|yml|log)$/i.test(file.name)
+      ) {
+        try {
+          const text = await readFileAsText(file);
+          const pre = document.createElement("pre");
+          pre.className =
+            "overflow-x-auto rounded-2xl border border-[#1A1A1A]/10 bg-[#F4EFE6] p-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap break-words";
+          pre.textContent = text;
+          fileModalBody.appendChild(pre);
+        } catch (_) {
+          fileModalBody.textContent = "このファイルを読み込めませんでした。";
+        }
+      } else {
+        const info = document.createElement("div");
+        info.className = "py-8 text-center text-[#1A1A1A]/65";
+        info.textContent =
+          "この形式はブラウザ内で直接プレビューできません。右上の「ダウンロード」から保存できます。";
+        fileModalBody.appendChild(info);
+      }
+
+      fileModal.classList.remove("hidden");
+      fileModal.classList.add("flex");
+    }
+
+    function closeFileModal() {
+      fileModal.classList.add("hidden");
+      fileModal.classList.remove("flex");
+      fileModalBody.innerHTML = "";
+      if (currentModalUrl) {
+        URL.revokeObjectURL(currentModalUrl);
+        currentModalUrl = null;
+      }
+    }
+
+    fileModalClose.addEventListener("click", closeFileModal);
+    fileModal.addEventListener("click", (e) => {
+      if (e.target === fileModal) closeFileModal();
+    });
+
+    // 思考ブロックをすべて解析してタイトル・本文の配列と本回答に分離（本文内の }} 漏れを防止）
+    function parseThinkingOutputs(rawText) {
+      const thoughts = [];
+      let answerParts = [];
+      let i = 0;
+      const str = String(rawText || "");
+      const startTag = "{{think:";
+
+      while (i < str.length) {
+        const startIdx = str.indexOf(startTag, i);
+        if (startIdx === -1) {
+          answerParts.push(str.slice(i));
+          break;
+        }
+
+        answerParts.push(str.slice(i, startIdx));
+        let cursor = startIdx + startTag.length;
+        let depth = 1;
+
+        while (cursor < str.length && depth > 0) {
+          if (str[cursor] === "{" && str[cursor + 1] === "{") {
+            depth++;
+            cursor += 2;
+          } else if (str[cursor] === "}" && str[cursor + 1] === "}") {
+            depth--;
+            if (depth === 0) break;
+            cursor += 2;
+          } else {
+            cursor++;
+          }
+        }
+
+        const inner = str.slice(startIdx + startTag.length, cursor).trim();
+        const titleMatch = inner.match(/title\s*:\s*(.+)/i);
+        const bodyMatch = inner.match(/body\s*:\s*([\s\S]+)/i);
+
+        const title = titleMatch ? titleMatch[1].trim() : "Thinking through how to build this";
+        const body = bodyMatch
+          ? bodyMatch[1].trim()
+          : inner.replace(/title\s*:\s*.+/i, "").trim();
+
+        if (title || body) {
+          thoughts.push({ title, body });
+        }
+
+        i = cursor + (depth === 0 ? 2 : 0);
+      }
+
+      // 残ってしまった孤立した }} や閉じ忘れタグを掃除
+      const answer = answerParts.join("").replace(/^\s*\}\}\s*/gm, "").trim();
+      return { thoughts, answer };
+    }
+
+    // AIメッセージ領域を作成し、検索時は「検索中」、通常時は黒い点（●）だけを表示
+    function createAssistantMessage(showSearching) {
+      const wrapper = document.createElement("div");
+      wrapper.className =
+        "assistant-msg-wrap mr-auto w-full max-w-[100%] text-[15.5px] leading-[1.9] text-[#1A1A1A]";
+      wrapper.style.animation = "msgRise 0.28s cubic-bezier(0.22, 1, 0.36, 1) both";
+
+      const thoughtEl = document.createElement("div");
+      thoughtEl.className = "hidden";
+
+      const textEl = document.createElement("div");
+      textEl.className = "md-content whitespace-pre-wrap break-words";
+      if (showSearching) {
+        const searchLabel = document.createElement("span");
+        searchLabel.className = "searching-shimmer";
+        searchLabel.textContent = "検索中";
+        textEl.appendChild(searchLabel);
+      }
+
+      const dotEl = document.createElement("span");
+      dotEl.className = "black-dot";
+      dotEl.setAttribute("aria-hidden", "true");
+
+      const sourcesEl = document.createElement("div");
+      sourcesEl.className = "mt-4 hidden flex-wrap gap-2";
+
+      const actionsEl = document.createElement("div");
+      actionsEl.className = "msg-actions";
+      const copyBtn = document.createElement("button");
+      copyBtn.type = "button";
+      copyBtn.className = "msg-copy-btn";
+      copyBtn.textContent = "コピー";
+      copyBtn.addEventListener("click", () => {
+        const raw = textEl.innerText || "";
+        const ta = document.createElement("textarea");
+        ta.value = raw;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        copyBtn.textContent = "コピーしました";
+        setTimeout(() => (copyBtn.textContent = "コピー"), 1500);
+      });
+      actionsEl.appendChild(copyBtn);
+
+      wrapper.appendChild(thoughtEl);
+      wrapper.appendChild(textEl);
+      textEl.appendChild(dotEl);
+      wrapper.appendChild(sourcesEl);
+      wrapper.appendChild(actionsEl);
+      messagesEl.appendChild(wrapper);
+      scrollToBottom();
+
+      return { thoughtEl, textEl, dotEl, sourcesEl };
+    }
+
+    // 複数の思考ブロックを1ステップずつ間を置いて描画（デフォルトはタイトルのみ表示・本文は折りたたみ）
+    async function renderThoughtBlocks(thoughtEl, thoughts) {
+      thoughtEl.innerHTML = "";
+      thoughtEl.className = "mb-3 flex flex-col gap-2";
+
+      for (const { title, body } of thoughts) {
+        const box = document.createElement("div");
+        box.className = "thought-box collapsed";
+        box.style.marginBottom = "0";
+
+        const header = document.createElement("button");
+        header.type = "button";
+        header.className = "thought-header";
+
+        const titleSpan = document.createElement("span");
+        titleSpan.textContent = title;
+
+        header.appendChild(titleSpan);
+        header.addEventListener("click", () => {
+          box.classList.toggle("collapsed");
+        });
+
+        const bodyEl = document.createElement("div");
+        bodyEl.className = "thought-body";
+        bodyEl.textContent = body;
+
+        box.appendChild(header);
+        box.appendChild(bodyEl);
+        thoughtEl.appendChild(box);
+        scrollToBottom();
+
+        // 各思考ステップの間に少し間を置いて、じっくり考えているリズムにする
+        await new Promise((r) => setTimeout(r, 850));
+      }
+    }
+
+    // 指数バックオフ付きでGemini画像生成APIを呼び出し
+    async function generateImageWithRetry(promptText, maxRetries = 2) {
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: promptText }],
+          },
+        ],
+        generationConfig: {
+          responseModalities: ["IMAGE"],
+        },
+      };
+
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const response = await fetch(getImageApiUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        if (response.ok) {
+          const result = await response.json();
+          const part = result?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+          if (part?.inlineData?.data) {
+            const mime = part.inlineData.mimeType || "image/png";
+            return `data:${mime};base64,${part.inlineData.data}`;
+          }
+          throw new Error("No image data");
+        }
+
+        if (attempt === maxRetries) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        await new Promise((r) => setTimeout(r, delay));
+        delay *= 2;
+      }
+    }
+
+    // メッセージ内の {{image:...}} カードを実際の生成画像に差し替える
+    function resolveImageCards(containerEl) {
+      const cards = containerEl.querySelectorAll(".gen-image-card[data-image-prompt]");
+      cards.forEach(async (card) => {
+        const promptText = card.getAttribute("data-image-prompt");
+        if (!promptText) return;
+        card.removeAttribute("data-image-prompt");
+        try {
+          const dataUrl = await generateImageWithRetry(promptText);
+          card.innerHTML = "";
+          const img = document.createElement("img");
+          img.src = dataUrl;
+          img.alt = promptText;
+          card.appendChild(img);
+        } catch (_) {
+          card.innerHTML =
+            '<div class="gen-image-loading" style="animation:none;min-height:120px;">画像を生成できませんでした</div>';
+        }
+        scrollToBottom();
+      });
+    }
+
+    // ユーザーメッセージを表示（画像の場合は常に画像を表示）
+    function appendUserMessage(text, files) {
+      const wrapper = document.createElement("div");
+      wrapper.className = "user-message-frame ml-auto max-w-[85%] text-[15.5px] leading-[1.7] text-[#1A1A1A]";
+
+      if (files.length > 0) {
+        const imageFiles = files.filter((f) => (f.type || "").startsWith("image/"));
+        const otherFiles = files.filter((f) => !(f.type || "").startsWith("image/"));
+
+        if (imageFiles.length > 0) {
+          const imagesRow = document.createElement("div");
+          imagesRow.className = "mb-2 flex flex-wrap gap-2";
+
+          imageFiles.forEach((file) => {
+            const img = document.createElement("img");
+            img.src = URL.createObjectURL(file);
+            img.alt = file.name;
+            img.title = `${file.name} を拡大表示`;
+            img.className =
+              "max-h-[260px] max-w-full cursor-pointer rounded-2xl border border-[#1A1A1A]/10 bg-white object-contain transition hover:opacity-90";
+            img.addEventListener("click", () => openFilePreview(file));
+            imagesRow.appendChild(img);
+          });
+
+          wrapper.appendChild(imagesRow);
+        }
+
+        if (otherFiles.length > 0) {
+          const filesRow = document.createElement("div");
+          filesRow.className = "mb-2 flex flex-wrap gap-1.5";
+
+          otherFiles.forEach((file) => {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className =
+              "inline-block max-w-[220px] cursor-pointer truncate rounded-full border border-[#1A1A1A]/15 bg-[#F4EFE6] px-2.5 py-0.5 text-[12px] text-[#1A1A1A]/85 transition hover:border-[#1A1A1A]/40 hover:bg-[#ECE5D9]";
+            chip.textContent = file.name;
+            chip.title = `${file.name} を開く`;
+            chip.addEventListener("click", () => openFilePreview(file));
+            filesRow.appendChild(chip);
+          });
+
+          wrapper.appendChild(filesRow);
+        }
+      }
+
+      if (text) {
+        const textEl = document.createElement("div");
+        textEl.className = "whitespace-pre-wrap break-words";
+        textEl.textContent = text;
+        wrapper.appendChild(textEl);
+      }
+
+      messagesEl.appendChild(wrapper);
+      scrollToBottom();
+    }
+
+    // 指数バックオフ付きでGemini APIを呼び出し
+    async function callGeminiWithRetry(payload, maxRetries = 2) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const response = await fetch(getTextApiUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+
+        if (response.ok) {
+          return await response.json();
+        }
+
+        if (attempt === maxRetries) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        await new Promise((r) => setTimeout(r, delay));
+        delay *= 2;
+      }
+    }
+
+    // テキストの末尾に黒い点（●）を置きながら流れるように描画
+    async function streamTextWithBlackDot(textEl, dotEl, fullText) {
+      const text = String(fullText || "");
+      let index = 0;
+      const step = Math.max(2, Math.ceil(text.length / 120));
+      let hasOpenedCodePane = false;
+
+      while (index < text.length) {
+        index = Math.min(text.length, index + step);
+        const partial = text.slice(0, index);
+        textEl.innerHTML = renderRichTextWithDot(partial, true);
+
+        // ```html が出現したら左プレビューペインをコード表示で開き、流れるように描画
+        const htmlStreamMatch = partial.match(/```html\b\n?([\s\S]*?)(?:```|$)/i);
+        if (htmlStreamMatch) {
+          hasOpenedCodePane = true;
+          openSitePreviewPane(htmlStreamMatch[1], "code");
+        }
+
+        scrollToBottom();
+        await new Promise((r) => setTimeout(r, 16));
+      }
+
+      textEl.innerHTML = renderRichTextWithDot(text, false);
+      if (dotEl && dotEl.parentNode) {
+        dotEl.remove();
+      }
+
+      // 完了時に ```html が含まれていれば、左プレビューペインをライブプレビューへ自動切り替え
+      if (hasOpenedCodePane) {
+        const finalHtmlMatch = text.match(/```html\b\n?([\s\S]*?)```/i);
+        if (finalHtmlMatch) {
+          openSitePreviewPane(finalHtmlMatch[1].replace(/\n$/, ""), "preview");
+        }
+      }
+      scrollToBottom();
+    }
+
+    // 実際のサイトドメインを推定（vertexaisearchリダイレクトURL対策）
+    function extractSiteDomain(uri, title) {
+      let hostname = "";
+      try {
+        hostname = new URL(uri).hostname;
+      } catch (_) {
+        hostname = "";
+      }
+
+      // GoogleのグラウンディングリダイレクトURLの場合はtitleからドメインを探す
+      const isRedirectHost =
+        hostname.includes("vertexaisearch.cloud.google.com") ||
+        hostname.includes("grounding-api-redirect");
+
+      if (isRedirectHost && title) {
+        const domainMatch = title.trim().match(/^([a-z0-9-]+\.)+[a-z]{2,}$/i);
+        if (domainMatch) return domainMatch[0].toLowerCase();
+
+        const anyDomain = title.match(/\b([a-z0-9-]+\.)+(?:com|jp|co\.jp|ne\.jp|or\.jp|go\.jp|org|net|io|dev|ai|edu|gov|info|me|tv|uk|de|fr)\b/i);
+        if (anyDomain) return anyDomain[0].toLowerCase();
+      }
+
+      return hostname;
+    }
+
+    // 検索結果の出典ページ（ロゴ付き）を表示
+    function renderSearchSources(sourcesEl, candidate) {
+      const metadata = candidate?.groundingMetadata;
+      const chunks = metadata?.groundingChunks || metadata?.groundingAttributions || [];
+      const seen = new Set();
+      const sources = [];
+
+      for (const item of chunks) {
+        const web = item.web || item;
+        const uri = web?.uri;
+        if (!uri || seen.has(uri)) continue;
+        seen.add(uri);
+
+        const title = web?.title || uri;
+        const domain = extractSiteDomain(uri, title);
+
+        sources.push({ uri, title, domain });
+      }
+
+      if (sources.length === 0) return;
+
+      sourcesEl.innerHTML = "";
+      sources.forEach((source) => {
+        const link = document.createElement("a");
+        link.href = source.uri;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.className =
+          "inline-flex max-w-[260px] items-center gap-2 rounded-full border border-[#C8C0B4] bg-[#FBF9F5] px-3 py-1.5 text-[12px] text-[#1A1A1A]/85 transition hover:border-[#1A1A1A]/40 hover:text-[#1A1A1A]";
+
+        if (source.domain) {
+          const img = document.createElement("img");
+          img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(source.domain)}&sz=32`;
+          img.alt = "";
+          img.className = "h-4 w-4 shrink-0 rounded-sm";
+          img.loading = "lazy";
+          link.appendChild(img);
+        }
+
+        const label = document.createElement("span");
+        label.className = "truncate";
+        label.textContent = source.title;
+        link.appendChild(label);
+
+        sourcesEl.appendChild(link);
+      });
+
+      sourcesEl.classList.remove("hidden");
+      sourcesEl.classList.add("flex");
+    }
+
+    // 思考ボタン：0.6秒長押しでMaxモード（炎）、1.5秒長押しでUltra Maxモード（紫）、3.5秒長押しでObsidian Darkモード（漆黒）
+    let thinkHoldTimer = null;
+    let thinkUltraTimer = null;
+    let thinkDarkTimer = null;
+    let thinkLongPressed = false;
+
+    function updateMaxGlowState() {
+      document.body.classList.toggle("is-dark-glow", isDarkMaxModeEnabled);
+      document.body.classList.toggle("is-ultra-glow", !isDarkMaxModeEnabled && isUltraMaxModeEnabled);
+      document.body.classList.toggle("is-max-glow", !isDarkMaxModeEnabled && !isUltraMaxModeEnabled && isMaxModeEnabled);
+    }
+
+    // 思考モード切り替え時の軽快なポップ演出
+    function triggerModeTransition() {
+      thinkBtn.classList.remove("mode-shift");
+      void thinkBtn.offsetWidth;
+      thinkBtn.classList.add("mode-shift");
+      setTimeout(() => thinkBtn.classList.remove("mode-shift"), 320);
+    }
+
+    function clearThinkHold() {
+      if (thinkHoldTimer) {
+        clearTimeout(thinkHoldTimer);
+        thinkHoldTimer = null;
+      }
+      if (thinkUltraTimer) {
+        clearTimeout(thinkUltraTimer);
+        thinkUltraTimer = null;
+      }
+      if (thinkDarkTimer) {
+        clearTimeout(thinkDarkTimer);
+        thinkDarkTimer = null;
+      }
+      thinkBtn.classList.remove("holding");
+    }
+
+    thinkBtn.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      return false;
+    });
+
+    thinkBtn.addEventListener("pointerdown", (e) => {
+      if (e.button === 2) return;
+      thinkLongPressed = false;
+      thinkBtn.classList.add("holding");
+
+      // 0.6秒：Maxモード（炎）
+      thinkHoldTimer = setTimeout(() => {
+        thinkLongPressed = true;
+        thinkBtn.classList.remove("holding");
+        if (isDarkMaxModeEnabled || isUltraMaxModeEnabled) {
+          // 既にUltra Max / Dark Maxなら解除
+          isDarkMaxModeEnabled = false;
+          isUltraMaxModeEnabled = false;
+          isMaxModeEnabled = false;
+          thinkBtn.classList.remove("dark-max-mode", "ultra-max-mode", "max-mode");
+          thinkBtn.setAttribute("title", "深く思考");
+          thinkBtn.setAttribute("aria-label", "深く思考");
+          thinkBtn.setAttribute("aria-pressed", String(isDeepThinkEnabled));
+          updateMaxGlowState();
+          return;
+        }
+        isMaxModeEnabled = true;
+        isDeepThinkEnabled = true;
+        thinkBtn.classList.remove("dark-max-mode", "ultra-max-mode");
+        thinkBtn.classList.add("max-mode", "active");
+        thinkBtn.setAttribute("title", "Maxモード（さらに長押しでUltra Max）");
+        thinkBtn.setAttribute("aria-label", "Maxモード");
+        thinkBtn.setAttribute("aria-pressed", "true");
+        updateMaxGlowState();
+        triggerModeTransition();
+      }, 600);
+
+      // 1.5秒：Ultra Maxモード（紫色発光）
+      thinkUltraTimer = setTimeout(() => {
+        if (!isMaxModeEnabled) return;
+        isUltraMaxModeEnabled = true;
+        thinkBtn.classList.remove("max-mode", "dark-max-mode");
+        thinkBtn.classList.add("ultra-max-mode", "active");
+        thinkBtn.setAttribute("title", "Ultra Maxモード（さらに2秒長押しでObsidian）");
+        thinkBtn.setAttribute("aria-label", "Ultra Maxモード");
+        thinkBtn.setAttribute("aria-pressed", "true");
+        updateMaxGlowState();
+        triggerModeTransition();
+      }, 1500);
+
+      // 3.5秒（紫からさらに＋2秒）：Obsidian Darkモード（漆黒×銀白エッジ＋5段階推論）
+      thinkDarkTimer = setTimeout(() => {
+        if (!isUltraMaxModeEnabled) return;
+        isDarkMaxModeEnabled = true;
+        thinkBtn.classList.remove("max-mode", "ultra-max-mode");
+        thinkBtn.classList.add("dark-max-mode", "active");
+        thinkBtn.setAttribute("title", "Obsidian Darkモード（長押しで解除）");
+        thinkBtn.setAttribute("aria-label", "Obsidian Darkモード");
+        thinkBtn.setAttribute("aria-pressed", "true");
+        updateMaxGlowState();
+        triggerModeTransition();
+      }, 3500);
+    });
+
+    thinkBtn.addEventListener("pointerup", clearThinkHold);
+    thinkBtn.addEventListener("pointerleave", clearThinkHold);
+    thinkBtn.addEventListener("pointercancel", clearThinkHold);
+
+    thinkBtn.addEventListener("click", (e) => {
+      if (thinkLongPressed) {
+        e.preventDefault();
+        thinkLongPressed = false;
+        return;
+      }
+      if (isDarkMaxModeEnabled || isMaxModeEnabled || isUltraMaxModeEnabled) {
+        isDarkMaxModeEnabled = false;
+        isUltraMaxModeEnabled = false;
+        isMaxModeEnabled = false;
+        isDeepThinkEnabled = false;
+        thinkBtn.classList.remove("dark-max-mode", "ultra-max-mode", "max-mode", "active");
+        thinkBtn.setAttribute("title", "深く思考");
+        thinkBtn.setAttribute("aria-label", "深く思考");
+        thinkBtn.setAttribute("aria-pressed", "false");
+        updateMaxGlowState();
+        return;
+      }
+      isDeepThinkEnabled = !isDeepThinkEnabled;
+      thinkBtn.classList.toggle("active", isDeepThinkEnabled);
+      thinkBtn.setAttribute("aria-pressed", String(isDeepThinkEnabled));
+    });
+
+    promptInput.addEventListener("input", () => {
+      resizeTextarea();
+      updateSendButton();
+      const box = chatForm;
+      if (box) {
+        box.classList.toggle("is-typing", promptInput.value.trim().length > 0);
+      }
+    });
+    promptInput.addEventListener("blur", () => {
+      chatForm?.classList.remove("is-typing");
+    });
+
+    // ファイル添付ボタン・ファイル選択
+    attachBtn.addEventListener("click", () => {
+      fileInput.click();
+    });
+    fileInput.addEventListener("change", () => {
+      if (fileInput.files && fileInput.files.length > 0) {
+        attachedFiles.push(...Array.from(fileInput.files));
+        renderAttachedFiles();
+      }
+      fileInput.value = "";
+    });
+
+    // Web検索トグルボタン
+    searchBtn.addEventListener("click", () => {
+      isSearchEnabled = !isSearchEnabled;
+      searchBtn.classList.toggle("active", isSearchEnabled);
+      searchBtn.setAttribute("aria-pressed", String(isSearchEnabled));
+    });
+
+    // コピーしている画像・ファイルをペーストで添付
+    promptInput.addEventListener("paste", (e) => {
+      const clipboardData = e.clipboardData || window.clipboardData;
+      if (!clipboardData) return;
+
+      const pastedFiles = [];
+      if (clipboardData.files && clipboardData.files.length > 0) {
+        pastedFiles.push(...Array.from(clipboardData.files));
+      } else if (clipboardData.items && clipboardData.items.length > 0) {
+        for (const item of Array.from(clipboardData.items)) {
+          if (item.kind === "file") {
+            const file = item.getAsFile();
+            if (file) pastedFiles.push(file);
+          }
+        }
+      }
+
+      if (pastedFiles.length > 0) {
+        const namedFiles = pastedFiles.map((file, idx) => {
+          if (file.name) return file;
+          const ext = (file.type && file.type.split("/")[1]) || "bin";
+          return new File([file], `pasted-${Date.now()}-${idx + 1}.${ext}`, {
+            type: file.type || "application/octet-stream",
+          });
+        });
+
+        // テキストが含まれていない場合のみデフォルトのペースト動作を抑止
+        const hasText = clipboardData.types && Array.from(clipboardData.types).includes("text/plain");
+        if (!hasText) {
+          e.preventDefault();
+        }
+
+        attachedFiles.push(...namedFiles);
+        renderAttachedFiles();
+      }
+    });
+
+    promptInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        e.preventDefault();
+        if (!sendBtn.disabled) {
+          chatForm.requestSubmit();
+        }
+      }
+    });
+
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (isGenerating) return;
+
+      const text = promptInput.value.trim();
+      const filesToSend = [...attachedFiles];
+
+      if (!text && filesToSend.length === 0) return;
+
+      // 初回送信時に入力ボックスを下部へ移動
+      document.body.classList.add("has-messages");
+
+      // 新規セッションを作成して履歴に追加（ゴーストモード時は保存しない）
+      if (!currentSessionId && !isGhostModeEnabled) {
+        currentSessionId = String(Date.now());
+        chatSessions.push({
+          id: currentSessionId,
+          title: (text || (filesToSend[0] ? filesToSend[0].name : "新しいチャット")).slice(0, 28),
+          html: "",
+          history: [],
+        });
+        renderHistoryList();
+      }
+
+      // 入力欄をリセット
+      promptInput.value = "";
+      attachedFiles = [];
+      resizeTextarea();
+      renderAttachedFiles();
+
+      // ユーザーメッセージを表示
+      appendUserMessage(text, filesToSend);
+
+      // 手動または自動でWeb検索が必要か判定
+      const useSearch = isSearchEnabled || shouldAutoSearch(text);
+
+      // 検索時のみ「検索中」を表示、通常時は黒い点（●）だけを表示
+      const { thoughtEl, textEl, dotEl, sourcesEl } = createAssistantMessage(useSearch && currentMode !== "image");
+
+      isGenerating = true;
+      updateSendButton();
+
+      try {
+        // 画像生成専用モード
+        if (currentMode === "image") {
+          textEl.innerHTML =
+            '<div class="gen-image-card">' +
+              '<div class="gen-image-loading"><span class="black-dot" aria-hidden="true"></span><span>画像を生成中...</span></div>' +
+            '</div>';
+          scrollToBottom();
+          const dataUrl = await generateImageWithRetry(text);
+          textEl.innerHTML = "";
+          const card = document.createElement("div");
+          card.className = "gen-image-card";
+          const img = document.createElement("img");
+          img.src = dataUrl;
+          img.alt = text;
+          card.appendChild(img);
+          textEl.appendChild(card);
+          scrollToBottom();
+          return;
+        }
+
+        const userParts = await buildPartsFromInputs(text, filesToSend);
+        conversationHistory.push({ role: "user", parts: userParts });
+
+        // 深く思考モードのリアルタイム思考ステップ描画ヘルパー
+        async function appendLiveThoughtStep(title, body) {
+          if (thoughtEl.classList.contains("hidden")) {
+            thoughtEl.className = "mb-3 flex flex-col gap-2";
+          }
+          const box = document.createElement("div");
+          box.className = "thought-box collapsed";
+          box.style.marginBottom = "0";
+
+          const header = document.createElement("button");
+          header.type = "button";
+          header.className = "thought-header";
+
+          const titleSpan = document.createElement("span");
+          titleSpan.textContent = title;
+          header.appendChild(titleSpan);
+          header.addEventListener("click", () => {
+            box.classList.toggle("collapsed");
+          });
+
+          const bodyEl = document.createElement("div");
+          bodyEl.className = "thought-body";
+          bodyEl.textContent = body;
+
+          box.appendChild(header);
+          box.appendChild(bodyEl);
+          thoughtEl.appendChild(box);
+          scrollToBottom();
+        }
+
+        const baseSystemText =
+          "あなたはVoton AIです。日本語で簡潔かつ丁寧に、自然な文章で回答してください。\n【品質向上の指針】\n- 質問の意図を正確に捉え、結論や要点を先に明確に述べること\n- 推測で事実を作らず、最新情報や事実確認が必要な場合はGoogle検索を使って根拠を確認すること\n- 複雑な質問は論理的に整理し、必要なら具体例や比較を添えること\n- コードを書く場合は、そのまま動作する完全でバグの少ない実装にすること\n\n読みやすさを高めるため、必要に応じて **太字**、*斜体*、~~打ち消し線~~、__下線__、==黄色マーカー==、++緑マーカー++、{{marker:#カラーコード:テキスト}}（文脈に合った任意の色の蛍光ペン下線）、{{blue:青マーカー}}、{{pink:ピンクマーカー}}、{{orange:オレンジマーカー}}、{{purple:紫マーカー}}、{{gray:グレーマーカー}}、{{wavy:波線}}、{{double:二重下線}}、{{dotted:点線下線}}、{{box:囲み}}、{{tag:タグ}}、{{kbd:キー名}}、{{small:補足}}、行頭の >! コールアウト、--- 区切り線 などの装飾を控えめかつ上品に使い分けてください。また、図解・アイコン・グラフを求められた場合は ```svg ... ``` コードブロックで、小さなUIやデモを求められた場合は ```html ... ``` コードブロックで出力するとチャット内でそのままプレビュー表示されます。写真・イラスト・イメージなど画像生成がふさわしい場面や求められた場面では、「それでは猫の画像を生成します。」「これまでの会話をもとに画像を生成します。」のように自然な一言を添えてから、改行して {{image:生成したい画像の詳細なプロンプト}} と出力してください。";
+
+        const siteInstruction =
+          currentMode === "site"
+            ? "\n\n【サイト作成モード】あなたは一流のWebデザイナー兼フロントエンドエンジニアです。ユーザーの要望をもとに、HTML・CSS・JavaScriptを1つのファイルにまとめた完成度の高いWebサイトを作成してください。\n品質基準：\n- `<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">` を含め、スマホ・PC両方で美しくレスポンシブ表示する\n- 余白・タイポグラフィ・コントラストを整え、洗練されたデザインにする\n- 必要なインタラクションやアニメーションはすべて単一ファイル内で完結させ、動かないプレースホルダーを残さない\n- `alert()` / `confirm()` は使わない\n- コードは必ず ```html ... ``` のコードブロックで出力し、解説は短く簡潔にする"
+            : "";
+
+        const useSearchTool = isSearchEnabled || shouldAutoSearch(text);
+
+        // Max / Ultra Max / Obsidian Dark モード時は「1思考プロセス＝1APIコール」の多段階推論を実行
+        if (isDeepThinkEnabled && (isMaxModeEnabled || isUltraMaxModeEnabled || isDarkMaxModeEnabled) && currentMode !== "site") {
+          const steps = isDarkMaxModeEnabled
+            ? [
+                {
+                  title: "1. Root Problem Decomposition & Assumption Audit",
+                  instruction: "Decompose the user's request down to its first principles. Uncover hidden constraints, implicit goals, ambiguity, and edge cases. List every critical assumption that must hold true. Respond ONLY with deep English reasoning (no final Japanese answer, no {{think:}} tags).",
+                },
+                {
+                  title: "2. Divergent Strategy & Architecture Exploration",
+                  instruction: "Based on Step 1, propose 4 genuinely distinct candidate approaches or architectures. Compare their exact strengths, weaknesses, performance/quality ceilings, and trade-offs. Respond ONLY with deep English reasoning (no final Japanese answer, no {{think:}} tags).",
+                },
+                {
+                  title: "3. Adversarial Stress-Test & Counterargument Check",
+                  instruction: "Act as a ruthless senior reviewer. Try to break the best candidate approaches from Step 2. Identify subtle bugs, logical gaps, factual risks, UX flaws, or scalability bottlenecks. Respond ONLY with deep English critique (no final Japanese answer, no {{think:}} tags).",
+                },
+                {
+                  title: "4. Synthesis, Self-Correction & Blueprint Refinement",
+                  instruction: "Integrate the strongest ideas and fix every flaw found in Step 3. Design an airtight, concrete, step-by-step blueprint for the ultimate answer. Respond ONLY with deep English refinement (no final Japanese answer, no {{think:}} tags).",
+                },
+                {
+                  title: "5. Clarity, Precision & Quality Gate",
+                  instruction: "Review the blueprint from Step 4 for completeness, clarity, elegance, and zero fluff. Confirm every single requirement from the user is exceeded. Respond ONLY with concise English final verification (no final Japanese answer, no {{think:}} tags).",
+                },
+              ]
+            : isUltraMaxModeEnabled
+            ? [
+                {
+                  title: "Problem Decomposition & Candidate Strategies",
+                  instruction: "Analyze the user's request deeply. Decompose the problem, identify hidden constraints and assumptions, and propose 3 distinct candidate approaches with their trade-offs. Respond ONLY with your analytical English reasoning (no final Japanese answer yet, no {{think:}} tags).",
+                },
+                {
+                  title: "Edge Cases, Counterarguments & Self-Critique",
+                  instruction: "Critically stress-test the candidate approaches from Step 1. Find potential flaws, edge cases, factual risks, and missing nuances. Select and refine the strongest possible synthesis strategy. Respond ONLY with your English critique and refinement (no final Japanese answer yet, no {{think:}} tags).",
+                },
+              ]
+            : [
+                {
+                  title: "Deep Analysis & Strategy Planning",
+                  instruction: "Analyze the user's request carefully. Break down constraints, compare approaches, check edge cases, and design the optimal structure for the final answer. Respond ONLY with your concise English reasoning (no final Japanese answer yet, no {{think:}} tags).",
+                },
+              ];
+
+          const accumulatedThoughts = [];
+
+          for (const step of steps) {
+            const stepPayload = {
+              contents: [
+                ...conversationHistory,
+                {
+                  role: "user",
+                  parts: [
+                    {
+                      text: `${step.instruction}${accumulatedThoughts.length > 0 ? "\n\nPrevious reasoning:\n" + accumulatedThoughts.map((t) => `[${t.title}]\n${t.body}`).join("\n\n") : ""}`,
+                    },
+                  ],
+                },
+              ],
+              generationConfig: {
+                temperature: 0.4,
+                topP: 0.95,
+                maxOutputTokens: 4096,
+              },
+              systemInstruction: {
+                parts: [
+                  {
+                    text: "You are a world-class internal reasoning module for Voton AI. Think rigorously in English. Do not output any {{think:}} markup or final user-facing Japanese answer.",
+                  },
+                ],
+              },
+            };
+
+            const stepRes = await callGeminiWithRetry(stepPayload);
+            const stepText =
+              stepRes?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("").trim() || "";
+            if (stepText) {
+              accumulatedThoughts.push({ title: step.title, body: stepText });
+              await appendLiveThoughtStep(step.title, stepText);
+            }
+          }
+
+          // 全思考ステップの結果を踏まえて、最終回答を専用APIコールで生成
+          const finalConfig = {
+            temperature: isUltraMaxModeEnabled || isDarkMaxModeEnabled ? 0.35 : 0.45,
+            topP: isUltraMaxModeEnabled || isDarkMaxModeEnabled ? 0.98 : 0.95,
+            topK: isUltraMaxModeEnabled || isDarkMaxModeEnabled ? 64 : 48,
+            maxOutputTokens: isUltraMaxModeEnabled || isDarkMaxModeEnabled ? 32768 : 8192,
+          };
+          if (isUltraMaxModeEnabled || isDarkMaxModeEnabled) {
+            finalConfig.thinkingConfig = { thinkingBudget: 24576 };
+          } else {
+            finalConfig.thinkingConfig = { thinkingBudget: 8192 };
+          }
+
+          const finalPayload = {
+            contents: [
+              ...conversationHistory,
+              {
+                role: "user",
+                parts: [
+                  {
+                    text: `以下の内部思考プロセスを踏まえて、ユーザーへの最終回答のみを日本語で最高品質・網羅的・明快に出力してください（思考タグ {{think:...}} や英語の思考メモは絶対に含めないでください）。\n\n${accumulatedThoughts.map((t) => `[${t.title}]\n${t.body}`).join("\n\n")}`,
+                  },
+                ],
+              },
+            ],
+            generationConfig: finalConfig,
+            systemInstruction: {
+              parts: [{ text: baseSystemText + siteInstruction }],
+            },
+          };
+
+          if (useSearchTool) {
+            finalPayload.tools = [{ google_search: {} }];
+          }
+
+          const finalResult = await callGeminiWithRetry(finalPayload);
+          const finalCandidate = finalResult?.candidates?.[0];
+          const finalReply =
+            finalCandidate?.content?.parts?.map((part) => part.text || "").join("").trim() || "";
+
+          if (finalReply) {
+            conversationHistory.push({ role: "model", parts: [{ text: finalReply }] });
+            await streamTextWithBlackDot(textEl, dotEl, finalReply);
+            resolveImageCards(textEl);
+            renderSearchSources(sourcesEl, finalCandidate);
+          } else {
+            textEl.textContent = "";
+            dotEl.remove();
+          }
+          return;
+        }
+
+        // 通常の深く思考モード／通常モード／サイト作成モード
+        const thinkInstruction = isDeepThinkEnabled
+          ? "\n\n【深く思考モード】回答を書く前に、まず英語で思考プロセスを出力してください。思考は1回に限らず、必要に応じて複数回（例：論点整理 → 構築方法の検討 → 見直し・検証 など）に分けて出力して構いません。各思考ブロックの形式は次の通り厳守してください：\n{{think:\ntitle: どのように構築するかなどの簡潔な英語タイトル（例: Planning how to structure the response）\nbody: 英語での丁寧な思考内容（前提整理、構成、注意点、最適解の検討など）\n}}\n必要な分の思考ブロックを出し終えた後に、改行して日本語で最終回答を書いてください。"
+          : "";
+
+        const generationConfig = {
+          temperature: currentMode === "site" ? 0.35 : isDeepThinkEnabled ? 0.55 : 0.7,
+          topP: 0.92,
+          topK: 40,
+          maxOutputTokens: currentMode === "site" ? 8192 : isDeepThinkEnabled ? 4096 : 2048,
+        };
+
+        const payload = {
+          contents: conversationHistory,
+          generationConfig,
+          systemInstruction: {
+            parts: [{ text: baseSystemText + thinkInstruction + siteInstruction }],
+          },
+        };
+
+        if (useSearchTool && currentMode !== "site") {
+          payload.tools = [{ google_search: {} }];
+        }
+
+        const result = await callGeminiWithRetry(payload);
+        const candidate = result?.candidates?.[0];
+        const reply =
+          candidate?.content?.parts
+            ?.map((part) => part.text || "")
+            .join("") || "";
+
+        if (reply) {
+          if (isDeepThinkEnabled) {
+            const parsed = parseThinkingOutputs(reply);
+            if (parsed.thoughts.length > 0) {
+              await renderThoughtBlocks(thoughtEl, parsed.thoughts);
+            }
+            const finalAnswer = parsed.answer;
+            if (finalAnswer) {
+              conversationHistory.push({ role: "model", parts: [{ text: finalAnswer }] });
+              await streamTextWithBlackDot(textEl, dotEl, finalAnswer);
+            } else {
+              textEl.textContent = "";
+              dotEl.remove();
+            }
+          } else {
+            conversationHistory.push({ role: "model", parts: [{ text: reply }] });
+            await streamTextWithBlackDot(textEl, dotEl, reply);
+          }
+          resolveImageCards(textEl);
+          renderSearchSources(sourcesEl, candidate);
+        } else {
+          textEl.textContent = "";
+          dotEl.remove();
+        }
+      } catch (_) {
+        await streamTextWithBlackDot(
+          textEl,
+          dotEl,
+          "応答を取得できませんでした。もう一度お試しください。"
+        );
+      } finally {
+        isGenerating = false;
+        if (!isGhostModeEnabled) {
+          saveCurrentSessionSnapshot();
+        }
+        updateSendButton();
+      }
+    });
+
+    // 初期フォーカス
+    window.addEventListener("load", () => {
+      promptInput.focus();
+    });
+
+    // 画像生成スタジオ（専用画面）
+    const imageStudioForm = document.getElementById("image-studio-form");
+    const imageStudioPrompt = document.getElementById("image-studio-prompt");
+    const imageStudioSubmit = document.getElementById("image-studio-submit");
+    const imageStudioGallery = document.getElementById("image-studio-gallery");
+    const aspectBtns = Array.from(document.querySelectorAll(".aspect-btn"));
+    let selectedAspect = "1:1";
+
+    aspectBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        selectedAspect = btn.dataset.aspect || "1:1";
+        aspectBtns.forEach((b) => {
+          if (b === btn) {
+            b.className = "aspect-btn rounded-full bg-[#1A1A1A] px-3 py-1 text-[12px] text-[#FBF9F5] transition";
+          } else {
+            b.className = "aspect-btn rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40";
+          }
+        });
+      });
+    });
+
+    imageStudioForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prompt = imageStudioPrompt.value.trim();
+      if (!prompt || imageStudioSubmit.disabled) return;
+
+      imageStudioSubmit.disabled = true;
+      const card = document.createElement("div");
+      card.className = "gen-image-card m-0";
+      card.innerHTML =
+        '<div class="gen-image-loading"><span class="black-dot" aria-hidden="true"></span><span>画像を生成中...</span></div>';
+      imageStudioGallery.prepend(card);
+
+      try {
+        const response = await fetch(getImageApiUrl(), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              responseModalities: ["IMAGE"],
+              imageConfig: { aspectRatio: selectedAspect },
+            },
+          }),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const result = await response.json();
+        const part = result?.candidates?.[0]?.content?.parts?.find((p) => p.inlineData);
+        if (!part?.inlineData?.data) throw new Error("No image data");
+        const mime = part.inlineData.mimeType || "image/png";
+        const dataUrl = `data:${mime};base64,${part.inlineData.data}`;
+
+        card.innerHTML = "";
+        const img = document.createElement("img");
+        img.src = dataUrl;
+        img.alt = prompt;
+        card.appendChild(img);
+
+        const bar = document.createElement("div");
+        bar.className = "flex items-center justify-between gap-2 border-t border-[#1A1A1A]/10 px-3.5 py-2 text-[12px] text-[#1A1A1A]/70";
+        const caption = document.createElement("span");
+        caption.className = "truncate";
+        caption.textContent = prompt;
+        const dl = document.createElement("a");
+        dl.href = dataUrl;
+        dl.download = `voton-image-${Date.now()}.png`;
+        dl.className = "shrink-0 rounded-full border border-[#C8C0B4] px-2.5 py-0.5 text-[11px] text-[#1A1A1A]/85 transition hover:border-[#1A1A1A]/40";
+        dl.textContent = "保存";
+        bar.appendChild(caption);
+        bar.appendChild(dl);
+        card.appendChild(bar);
+      } catch (_) {
+        card.innerHTML =
+          '<div class="gen-image-loading" style="animation:none;min-height:140px;">画像を生成できませんでした</div>';
+      } finally {
+        imageStudioSubmit.disabled = false;
+      }
+    });
+
+    // サイト作成スタジオ（専用画面）
+    const siteStudioForm = document.getElementById("site-studio-form");
+    const siteStudioPrompt = document.getElementById("site-studio-prompt");
+    const siteStudioSubmit = document.getElementById("site-studio-submit");
+    const siteStudioStatus = document.getElementById("site-studio-status");
+    const studioTabPreview = document.getElementById("studio-tab-preview");
+    const studioTabCode = document.getElementById("studio-tab-code");
+    const studioWidthDesktop = document.getElementById("studio-width-desktop");
+    const studioWidthMobile = document.getElementById("studio-width-mobile");
+    const studioOpenTabBtn = document.getElementById("studio-open-tab-btn");
+    const studioDownloadBtn = document.getElementById("studio-download-btn");
+    const studioFrameWrap = document.getElementById("studio-frame-wrap");
+    const studioIframe = document.getElementById("studio-iframe");
+    const studioCodeWrap = document.getElementById("studio-code-wrap");
+    const studioCode = document.getElementById("studio-code");
+    let latestStudioHtml = "";
+
+    function setStudioTab(mode) {
+      if (mode === "code") {
+        studioFrameWrap.classList.add("hidden");
+        studioCodeWrap.classList.remove("hidden");
+        studioTabCode.className = "rounded-full bg-[#1A1A1A] px-3 py-1 text-[12px] text-[#FBF9F5] transition";
+        studioTabPreview.className = "rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40";
+      } else {
+        studioCodeWrap.classList.add("hidden");
+        studioFrameWrap.classList.remove("hidden");
+        studioTabPreview.className = "rounded-full bg-[#1A1A1A] px-3 py-1 text-[12px] text-[#FBF9F5] transition";
+        studioTabCode.className = "rounded-full border border-[#C8C0B4] px-3 py-1 text-[12px] text-[#1A1A1A]/75 transition hover:border-[#1A1A1A]/40";
+      }
+    }
+
+    studioTabPreview.addEventListener("click", () => {
+      if (latestStudioHtml) studioIframe.srcdoc = latestStudioHtml;
+      setStudioTab("preview");
+    });
+    studioTabCode.addEventListener("click", () => setStudioTab("code"));
+
+    studioWidthDesktop.addEventListener("click", () => {
+      studioFrameWrap.style.width = "100%";
+      studioWidthDesktop.className = "rounded-full bg-[#1A1A1A]/10 px-2.5 py-1 text-[11.5px] text-[#1A1A1A]";
+      studioWidthMobile.className = "rounded-full px-2.5 py-1 text-[11.5px] text-[#1A1A1A]/60 hover:bg-[#1A1A1A]/[0.06]";
+    });
+    studioWidthMobile.addEventListener("click", () => {
+      studioFrameWrap.style.width = "390px";
+      studioWidthMobile.className = "rounded-full bg-[#1A1A1A]/10 px-2.5 py-1 text-[11.5px] text-[#1A1A1A]";
+      studioWidthDesktop.className = "rounded-full px-2.5 py-1 text-[11.5px] text-[#1A1A1A]/60 hover:bg-[#1A1A1A]/[0.06]";
+    });
+
+    studioOpenTabBtn.addEventListener("click", () => {
+      openHtmlInNewTab(latestStudioHtml);
+    });
+
+    studioDownloadBtn.addEventListener("click", () => {
+      if (!latestStudioHtml) return;
+      const blob = new Blob([latestStudioHtml], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "voton-site.html";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    siteStudioForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const prompt = siteStudioPrompt.value.trim();
+      if (!prompt || siteStudioSubmit.disabled) return;
+
+      siteStudioSubmit.disabled = true;
+      siteStudioStatus.textContent = "生成中...";
+      studioOpenTabBtn.classList.add("hidden");
+      studioDownloadBtn.classList.add("hidden");
+      setStudioTab("code");
+      studioCode.textContent = "";
+
+      try {
+        const userMessage = latestStudioHtml
+          ? `以下の現在のHTMLコードをベースに、次の要望を反映して完成度を高めた単一HTMLファイルを出力してください。\n\n【要望】\n${prompt}\n\n【現在のHTML】\n\`\`\`html\n${latestStudioHtml}\n\`\`\``
+          : prompt;
+
+        const result = await callGeminiWithRetry({
+          contents: [{ role: "user", parts: [{ text: userMessage }] }],
+          generationConfig: {
+            temperature: 0.3,
+            topP: 0.9,
+            maxOutputTokens: 8192,
+          },
+          systemInstruction: {
+            parts: [
+              {
+                text: "あなたは世界トップクラスのWebデザイナー兼フロントエンドエンジニアです。HTML・CSS・JavaScriptを1つのファイルにまとめた、商用レベルの完成度の高いWebサイトを作成してください。\n【必須品質基準】\n- `<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">` を含め、スマホ・タブレット・PCすべてで美しくレスポンシブ表示する\n- 統一感のある配色、十分な余白、読みやすいフォント階層、上品なホバー・トランジションを設計する\n- インタラクティブな機能やフォームは実際に動作するよう実装し、プレースホルダーや未完成箇所を残さない\n- `alert()` / `confirm()` は使用しない\n- 余計な説明は書かず、必ず ```html ... ``` のコードブロックのみを出力する",
+              },
+            ],
+          },
+        });
+        const reply = result?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+        const match = reply.match(/```html\b\n?([\s\S]*?)```/i);
+        const code = match ? match[1].replace(/\n$/, "") : reply.trim();
+        if (!code) throw new Error("Empty code");
+
+        let idx = 0;
+        const step = Math.max(4, Math.ceil(code.length / 90));
+        while (idx < code.length) {
+          idx = Math.min(code.length, idx + step);
+          studioCode.textContent = code.slice(0, idx);
+          studioCodeWrap.scrollTop = studioCodeWrap.scrollHeight;
+          await new Promise((r) => setTimeout(r, 12));
+        }
+
+        latestStudioHtml = code;
+        studioIframe.srcdoc = code;
+        setStudioTab("preview");
+        studioOpenTabBtn.classList.remove("hidden");
+        studioDownloadBtn.classList.remove("hidden");
+        siteStudioStatus.textContent = "完成しました。";
+      } catch (_) {
+        siteStudioStatus.textContent = "生成できませんでした。もう一度お試しください。";
+      } finally {
+        siteStudioSubmit.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
