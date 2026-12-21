@@ -651,6 +651,33 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
+    /* API未入力・応答不可時の404マーク＆デモモード表示 */
+    .demo-404-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .demo-404-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(245, 239, 226, 0.28);
+      background: rgba(245, 239, 226, 0.08);
+      color: #F5EFE2;
+    }
+    .demo-404-note {
+      padding: 10px 14px;
+      border-radius: 12px;
+      border-left: 3px solid rgba(245, 239, 226, 0.55);
+      background: rgba(245, 239, 226, 0.06);
+      color: rgba(251, 248, 241, 0.9);
+      font-size: 14px;
+      line-height: 1.7;
+    }
     /* 深く思考のトグル（背景・枠線なしのシンプルな文字だけ） */
     .thought-header,
     body.theme-dark .thought-header {
@@ -2155,14 +2182,20 @@
     }
 
     let lastLivePreviewAt = 0;
+    let lastGeneratedHtmlCode = "";
     function openSitePreviewPane(code, mode = "code", forceRefresh = false) {
+      const targetCode = code || lastGeneratedHtmlCode || paneCode.textContent || "";
+      if (targetCode) lastGeneratedHtmlCode = targetCode;
       document.body.classList.add("has-site-preview");
-      paneCode.textContent = code;
+      paneCode.textContent = targetCode;
       paneCodeWrap.scrollTop = paneCodeWrap.scrollHeight;
       if (mode === "preview") {
         const now = Date.now();
         if (forceRefresh || now - lastLivePreviewAt >= 350) {
-          paneIframe.srcdoc = code;
+          paneIframe.srcdoc = "";
+          requestAnimationFrame(() => {
+            paneIframe.srcdoc = targetCode;
+          });
           lastLivePreviewAt = now;
         }
       }
@@ -2207,12 +2240,16 @@
     }
 
     paneTabPreview.addEventListener("click", () => {
-      paneIframe.srcdoc = paneCode.textContent || "";
-      setPaneMode("preview");
+      const code = lastGeneratedHtmlCode || paneCode.textContent || "";
+      if (code) {
+        openSitePreviewPane(code, "preview", true);
+      } else {
+        setPaneMode("preview");
+      }
     });
     paneTabCode.addEventListener("click", () => setPaneMode("code"));
     paneOpenTabBtn.addEventListener("click", () => {
-      openHtmlInNewTab(paneCode.textContent || "");
+      openHtmlInNewTab(lastGeneratedHtmlCode || paneCode.textContent || "");
     });
     paneCloseBtn.addEventListener("click", () => {
       document.body.classList.remove("has-site-preview");
@@ -4295,8 +4332,23 @@
         await streamTextWithBlackDot(
           textEl,
           dotEl,
-          "応答を取得できませんでした。もう一度お試しください。"
+          "AIが応答できませんでした。"
         );
+        const demoWrap = document.createElement("div");
+        demoWrap.className = "demo-404-wrap";
+        demoWrap.innerHTML =
+          `<div class="demo-404-badge" role="img" aria-label="404 Not Found">` +
+            `<svg width="56" height="28" viewBox="0 0 84 40" fill="none" xmlns="http://www.w3.org/2000/svg">` +
+              `<rect x="1" y="1" width="82" height="38" rx="10" stroke="#F5EFE2" stroke-opacity="0.6" stroke-width="2" />` +
+              `<text x="42" y="26" text-anchor="middle" fill="#F5EFE2" font-family="Inter, sans-serif" font-size="18" font-weight="700" letter-spacing="2">404</text>` +
+            `</svg>` +
+            `<span class="text-[13px] font-medium">API未設定または接続エラーのため応答できませんでした</span>` +
+          `</div>` +
+          `<div class="demo-404-note">` +
+            `<strong>【デモモード】</strong> 現在はAPIが利用できないため、定型メッセージを表示しています。左上のメニュー（設定）から有効なAPIキーを入力すると、通常のAI応答が利用できます。` +
+          `</div>`;
+        textEl.appendChild(demoWrap);
+        scrollToBottom();
       } finally {
         isGenerating = false;
         if (!isGhostModeEnabled) saveCurrentSessionSnapshot();
