@@ -10,20 +10,20 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     /* =====================================================================
-       ベーステーマ：上質なウォームチャコール × たっぷりの生成り色（Kinari）
+       ベーステーマ：深みのあるダークチャコール × 生成り色（Kinari）
        ===================================================================== */
     :root {
       --kinari: #F5EFE2;
       --kinari-bright: #FBF8F1;
       --kinari-deep: #E5DAC4;
       --kinari-soft: rgba(245, 239, 226, 0.9);
-      --kinari-muted: rgba(245, 239, 226, 0.68);
-      --kinari-line: rgba(245, 239, 226, 0.24);
-      --kinari-line-strong: rgba(245, 239, 226, 0.42);
-      --charcoal-bg: #23201C;
-      --charcoal-panel: #2A2621;
-      --charcoal-elevated: #322D27;
-      --charcoal-ink: #1E1B18;
+      --kinari-muted: rgba(245, 239, 226, 0.62);
+      --kinari-line: rgba(245, 239, 226, 0.18);
+      --kinari-line-strong: rgba(245, 239, 226, 0.34);
+      --charcoal-bg: #141210;
+      --charcoal-panel: #1B1916;
+      --charcoal-elevated: #24211D;
+      --charcoal-ink: #12100E;
     }
 
     html,
@@ -38,18 +38,18 @@
     }
 
     body.theme-dark {
-      --kinari-bg: #23201C;
-      --kinari-surface: rgba(46, 41, 35, 0.9);
-      --kinari-border: rgba(245, 239, 226, 0.34);
-      --kinari-border-focus: rgba(250, 246, 238, 0.68);
+      --kinari-bg: #141210;
+      --kinari-surface: rgba(28, 25, 22, 0.92);
+      --kinari-border: rgba(245, 239, 226, 0.24);
+      --kinari-border-focus: rgba(250, 246, 238, 0.55);
       --ink: #FBF8F1;
-      --ink-muted: rgba(245, 239, 226, 0.62);
-      background-color: #23201C !important;
+      --ink-muted: rgba(245, 239, 226, 0.56);
+      background-color: #141210 !important;
       background-image:
-        radial-gradient(ellipse 90% 56% at 50% -8%, rgba(245, 239, 226, 0.28) 0%, rgba(232, 223, 206, 0.13) 40%, transparent 72%),
-        radial-gradient(ellipse 70% 50% at 8% 100%, rgba(245, 239, 226, 0.2) 0%, transparent 62%),
-        radial-gradient(ellipse 65% 46% at 94% 92%, rgba(232, 223, 206, 0.16) 0%, transparent 60%),
-        radial-gradient(rgba(247, 242, 232, 0.11) 1px, transparent 1px) !important;
+        radial-gradient(ellipse 85% 50% at 50% -10%, rgba(245, 239, 226, 0.14) 0%, rgba(232, 223, 206, 0.05) 42%, transparent 72%),
+        radial-gradient(ellipse 65% 45% at 8% 100%, rgba(245, 239, 226, 0.09) 0%, transparent 62%),
+        radial-gradient(ellipse 60% 42% at 94% 92%, rgba(232, 223, 206, 0.07) 0%, transparent 60%),
+        radial-gradient(rgba(247, 242, 232, 0.07) 1px, transparent 1px) !important;
       background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px !important;
       color: #FBF8F1 !important;
       transition: background-color 0.45s ease, color 0.35s ease;
@@ -76,19 +76,19 @@
       transform: translate(-50%, -100%);
     }
 
-    /* 入力ボックス：明るめウォームダークガラス × 生成りエッジ */
+    /* 入力ボックス：ダークガラス × 生成りエッジ */
     .composer-box,
     body.theme-dark .composer-box {
-      background: linear-gradient(180deg, rgba(54, 48, 41, 0.9) 0%, rgba(42, 37, 32, 0.92) 100%) !important;
-      border: 1.5px solid rgba(245, 239, 226, 0.38) !important;
+      background: linear-gradient(180deg, rgba(34, 30, 26, 0.92) 0%, rgba(24, 21, 18, 0.95) 100%) !important;
+      border: 1.5px solid rgba(245, 239, 226, 0.28) !important;
       border-radius: 30px;
       backdrop-filter: blur(18px);
       -webkit-backdrop-filter: blur(18px);
       box-shadow:
-        0 20px 52px rgba(10, 8, 6, 0.42),
-        0 4px 14px rgba(10, 8, 6, 0.24),
-        inset 0 1px 0 rgba(255, 252, 245, 0.42),
-        inset 0 -1px 0 rgba(245, 239, 226, 0.1) !important;
+        0 20px 56px rgba(0, 0, 0, 0.62),
+        0 4px 14px rgba(0, 0, 0, 0.35),
+        inset 0 1px 0 rgba(255, 252, 245, 0.26),
+        inset 0 -1px 0 rgba(245, 239, 226, 0.06) !important;
       transition: border-color 0.25s ease, box-shadow 0.28s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
@@ -651,50 +651,41 @@
       white-space: nowrap;
       flex-shrink: 0;
     }
-    /* API未入力・応答不可時の404マーク＆デモモード表示 */
+    /* API未入力・応答不可時の404ドット絵アニメーション */
     .demo-404-wrap {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 10px;
-      margin-top: 10px;
+      margin-top: 8px;
     }
-    .demo-404-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 14px;
-      border-radius: 14px;
-      border: 1px solid rgba(245, 239, 226, 0.28);
-      background: rgba(245, 239, 226, 0.08);
-      color: #F5EFE2;
-    }
-    .demo-404-note {
-      padding: 10px 14px;
-      border-radius: 12px;
-      border-left: 3px solid rgba(245, 239, 226, 0.55);
-      background: rgba(245, 239, 226, 0.06);
-      color: rgba(251, 248, 241, 0.9);
-      font-size: 14px;
-      line-height: 1.7;
+    .dot-404-canvas {
+      display: block;
+      width: 240px;
+      height: 84px;
+      border-radius: 16px;
+      border: 1px solid rgba(245, 239, 226, 0.22);
+      background: rgba(245, 239, 226, 0.04);
+      image-rendering: pixelated;
     }
     /* 深く思考のトグル（背景・枠線なしのシンプルな文字だけ） */
-    .thought-header,
-    body.theme-dark .thought-header {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 2px 0;
-      border-radius: 0;
-      background: transparent !important;
-      border: none !important;
-      box-shadow: none !important;
-      cursor: pointer;
-      text-align: left;
-      font-size: 13px;
-      font-weight: 500;
-      color: rgba(245, 239, 226, 0.72);
-      transition: color 0.2s ease, opacity 0.2s ease;
+    #left-sidebar,
+    body.theme-dark #left-sidebar {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      bottom: 12px;
+      width: 264px;
+      background: linear-gradient(180deg, rgba(26, 23, 20, 0.97) 0%, rgba(19, 17, 15, 0.99) 100%) !important;
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      border: 1px solid rgba(245, 239, 226, 0.22) !important;
+      border-radius: 24px;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      transform: translateX(calc(-100% - 20px));
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 252, 246, 0.14);
     }
     .thought-header:hover,
     body.theme-dark .thought-header:hover {
@@ -3600,62 +3591,9 @@
     async function speakJapanese(text, onEnd) {
       stopLiveAudio();
       liveOrb.className = "live-orb speaking";
-      liveStatus.textContent = "音声を生成中…";
-
-      try {
-        const res = await fetch(getTtsApiUrl(), {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{ parts: [{ text: `自然に明るく日本語で読み上げてください：${text}` }] }],
-            generationConfig: {
-              responseModalities: ["AUDIO"],
-              speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: "Kore" } },
-              },
-            },
-            model: "gemini-2.5-flash-preview-tts",
-          }),
-        });
-
-        if (!res.ok) throw new Error(`TTS HTTP ${res.status}`);
-        const data = await res.json();
-        const part = data?.candidates?.[0]?.content?.parts?.[0];
-        const audioData = part?.inlineData?.data;
-        const mimeType = part?.inlineData?.mimeType || "";
-
-        if (audioData && mimeType.startsWith("audio/")) {
-          const rateMatch = mimeType.match(/rate=(\d+)/);
-          const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
-          const pcmBuffer = base64ToArrayBuffer(audioData);
-          const pcm16 = new Int16Array(pcmBuffer);
-          const wavBlob = pcmToWavBlob(pcm16, sampleRate);
-          const audioUrl = URL.createObjectURL(wavBlob);
-
-          const audio = new Audio(audioUrl);
-          currentLiveAudio = audio;
-          liveStatus.textContent = "応答中…";
-
-          audio.onended = () => {
-            URL.revokeObjectURL(audioUrl);
-            currentLiveAudio = null;
-            liveOrb.className = "live-orb";
-            if (onEnd) onEnd();
-          };
-          audio.onerror = () => {
-            URL.revokeObjectURL(audioUrl);
-            currentLiveAudio = null;
-            fallbackSpeechSynthesis(text, onEnd);
-          };
-
-          await audio.play();
-          return;
-        }
-        throw new Error("No audio data");
-      } catch (_) {
-        liveStatus.textContent = "応答中…";
-        fallbackSpeechSynthesis(text, onEnd);
-      }
+      liveStatus.textContent = "応答中…";
+      // 待ち時間を最小化するためブラウザ標準の高速音声合成を優先使用
+      fallbackSpeechSynthesis(text, onEnd);
     }
 
     function startLiveListening() {
@@ -4199,7 +4137,7 @@
               textEl.innerHTML = renderRichTextWithDot(cleanPartial, true);
               const extracted = extractHtmlFromText(cleanPartial);
               if (extracted) {
-                openSitePreviewPane(extracted.code, "preview", false);
+                openSitePreviewPane(extracted.code, "code", false);
               }
               scrollToBottom();
             });
@@ -4329,25 +4267,61 @@
           dotEl.remove();
         }
       } catch (_) {
-        await streamTextWithBlackDot(
-          textEl,
-          dotEl,
-          "AIが応答できませんでした。"
-        );
+        if (dotEl && dotEl.parentNode) dotEl.remove();
+        textEl.innerHTML = "";
         const demoWrap = document.createElement("div");
         demoWrap.className = "demo-404-wrap";
-        demoWrap.innerHTML =
-          `<div class="demo-404-badge" role="img" aria-label="404 Not Found">` +
-            `<svg width="56" height="28" viewBox="0 0 84 40" fill="none" xmlns="http://www.w3.org/2000/svg">` +
-              `<rect x="1" y="1" width="82" height="38" rx="10" stroke="#F5EFE2" stroke-opacity="0.6" stroke-width="2" />` +
-              `<text x="42" y="26" text-anchor="middle" fill="#F5EFE2" font-family="Inter, sans-serif" font-size="18" font-weight="700" letter-spacing="2">404</text>` +
-            `</svg>` +
-            `<span class="text-[13px] font-medium">API未設定または接続エラーのため応答できませんでした</span>` +
-          `</div>` +
-          `<div class="demo-404-note">` +
-            `<strong>【デモモード】</strong> 現在はAPIが利用できないため、定型メッセージを表示しています。左上のメニュー（設定）から有効なAPIキーを入力すると、通常のAI応答が利用できます。` +
-          `</div>`;
+        const canvas = document.createElement("canvas");
+        canvas.className = "dot-404-canvas";
+        canvas.width = 240;
+        canvas.height = 84;
+        canvas.setAttribute("role", "img");
+        canvas.setAttribute("aria-label", "404");
+        demoWrap.appendChild(canvas);
         textEl.appendChild(demoWrap);
+
+        // 「404」のドット絵パターン（1粒ずつ生成されるアニメーション）
+        const pattern = [
+          "100100111001001",
+          "100101000101001",
+          "111101000101111",
+          "000101000100001",
+          "000100111000001",
+        ];
+        const dots = [];
+        const cols = pattern[0].length;
+        const rows = pattern.length;
+        const size = 9;
+        const gap = 3;
+        const step = size + gap;
+        const offsetX = Math.floor((canvas.width - (cols * step - gap)) / 2);
+        const offsetY = Math.floor((canvas.height - (rows * step - gap)) / 2);
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (pattern[r][c] === "1") {
+              dots.push({ x: offsetX + c * step, y: offsetY + r * step });
+            }
+          }
+        }
+
+        const ctx = canvas.getContext("2d");
+        let drawn = 0;
+        function drawNextDot() {
+          if (!ctx || drawn >= dots.length) return;
+          const d = dots[drawn];
+          ctx.fillStyle = "#F5EFE2";
+          ctx.shadowColor = "rgba(245, 239, 226, 0.55)";
+          ctx.shadowBlur = 6;
+          ctx.beginPath();
+          ctx.arc(d.x + size / 2, d.y + size / 2, size / 2, 0, Math.PI * 2);
+          ctx.fill();
+          drawn++;
+          if (drawn < dots.length) {
+            setTimeout(() => requestAnimationFrame(drawNextDot), 38);
+          }
+        }
+        requestAnimationFrame(drawNextDot);
         scrollToBottom();
       } finally {
         isGenerating = false;
