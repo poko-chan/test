@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NFC タグ リーダー＆ライター</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts (Inter & Noto Sans JP) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-ring': 'pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite',
+                        'fade-in': 'fade-in 0.3s ease-out forwards',
+                    },
+                    keyframes: {
+                        'pulse-ring': {
+                            '0%': { transform: 'scale(0.8)', opacity: '0.8' },
+                            '100%': { transform: 'scale(2.2)', opacity: '0' },
+                        },
+                        'fade-in': {
+                            '0%': { opacity: '0', transform: 'translateY(6px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* カスタムスクロールバーとタップハイライトの調整 */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            background-color: #f8fafc;
+        }
+        .pb-safe {
+            padding-bottom: env(safe-area-inset-bottom, 1rem);
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-md mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-200">
+                    <i data-lucide="nfc" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold text-slate-900 leading-tight">NFCマネージャー</h1>
+                    <p class="text-[11px] text-slate-500 font-medium">Web NFC リーダー / ライター</p>
+                </div>
+            </div>
+            <!-- 動作モードバッジ -->
+            <div id="modeBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-slate-100 text-slate-600">
+                <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+                <span>判定中...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- 非対応ブラウザ向け案内バナー -->
+    <div id="unsupportedBanner" class="hidden max-w-md mx-auto w-full px-4 pt-4">
+        <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex gap-3 items-start shadow-sm">
+            <i data-lucide="alert-triangle" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+            <div class="text-xs text-amber-900 space-y-1.5">
+                <p class="font-bold">お使いのブラウザはWeb NFC非対応です</p>
+                <p class="text-amber-800 leading-relaxed">
+                    実際のNFCタグの読み書きには、<strong>Android版Google Chrome</strong>等（HTTPS環境）が必要です。PCやiPhoneでは利用できません。
+                </p>
+                <div class="pt-1 flex items-center gap-2">
+                    <button id="toggleDemoBtn" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg font-medium transition-colors shadow-sm flex items-center gap-1.5">
+                        <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                        <span>デモモードで体験する</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- メインコンテンツエリア -->
+    <main class="flex-1 max-w-md mx-auto w-full px-4 py-5 pb-28">
+
+        <!-- タブ: 読み取り -->
+        <section id="tab-read" class="space-y-5 animate-fade-in">
+            <!-- スキャンステータスカード -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 text-center relative overflow-hidden">
+                <!-- スキャン中の波紋アニメーション -->
+                <div class="relative w-28 h-28 mx-auto mb-5 flex items-center justify-center">
+                    <div id="scanRing1" class="hidden absolute inset-0 rounded-full bg-indigo-500/20 animate-pulse-ring"></div>
+                    <div id="scanRing2" class="hidden absolute inset-0 rounded-full bg-indigo-500/15 animate-pulse-ring" style="animation-delay: 0.6s;"></div>
+                    <div id="scanIconContainer" class="relative w-20 h-20 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center transition-colors duration-300 z-10 border-4 border-white shadow-md">
+                        <i id="scanIcon" data-lucide="smartphone-nfc" class="w-9 h-9"></i>
+                    </div>
+                </div>
+
+                <h2 id="readStatusTitle" class="text-lg font-bold text-slate-900 mb-1.5">待機中</h2>
+                <p id="readStatusDesc" class="text-sm text-slate-500 mb-6 min-h-[2.5rem] flex items-center justify-center">
+                    ボタンを押してNFCタグをスマホの背面にかざしてください
+                </p>
+
+                <div class="flex flex-col gap-2.5">
+                    <button id="startReadBtn" class="w-full py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold text-sm shadow-md shadow-indigo-200 transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="scan-line" class="w-4 h-4"></i>
+                        <span>読み取り開始</span>
+                    </button>
+                    <button id="stopReadBtn" class="hidden w-full py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 active:scale-[0.98] text-slate-700 font-semibold text-sm transition-all flex items-center justify-center gap-2">
+                        <i data-lucide="square" class="w-4 h-4"></i>
+                        <span>スキャンを停止</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 読み取り結果表示エリア -->
+            <div id="readResultContainer" class="hidden space-y-3 animate-fade-in">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-sm font-bold text-slate-700 flex items-center gap-1.5">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-500"></i>
+                        最新の読み取り結果
+                    </h3>
+                    <span id="readTimestamp" class="text-xs text-slate-400"></span>
+                </div>
+
+                <!-- UIDカード -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+                    <div class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">シリアル番号 (UID)</div>
+                    <div class="flex items-center justify-between gap-2">
+                        <code id="readSerialNumber" class="text-sm font-mono font-semibold text-slate-800 break-all">--:--:--:--</code>
+                        <button onclick="copyTextById('readSerialNumber')" class="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-colors" title="コピー">
+                            <i data-lucide="copy" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- レコード一覧 -->
+                <div id="readRecordsList" class="space-y-2.5">
+                    <!-- JSで動的に挿入 -->
+                </div>
+            </div>
+        </section>
+
+        <!-- タブ: 書き込み -->
+        <section id="tab-write" class="hidden space-y-5 animate-fade-in">
+            <div class="bg-white rounded-3xl p-5 shadow-sm border border-slate-200/80 space-y-5">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900 mb-1">タグへデータを書き込む</h2>
+                    <p class="text-xs text-slate-500">書き込む種類を選択し、内容を入力してからボタンを押してください。</p>
+                </div>
+
+                <!-- データ種別切り替え -->
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-2">データの種類</label>
+                    <div class="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl">
+                        <button type="button" data-write-type="text" class="write-type-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition-all bg-white text-indigo-600 shadow-sm flex items-center justify-center gap-1.5">
+                            <i data-lucide="type" class="w-4 h-4"></i>
+                            <span>テキスト</span>
+                        </button>
+                        <button type="button" data-write-type="url" class="write-type-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5">
+                            <i data-lucide="link" class="w-4 h-4"></i>
+                            <span>URL</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 入力フォーム -->
+                <div>
+                    <label id="writeInputLabel" for="writeInput" class="block text-xs font-semibold text-slate-600 mb-2">書き込むテキスト</label>
+                    <textarea id="writeInput" rows="3" placeholder="例: こんにちは、NFCタグ！" class="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-800 placeholder-slate-400 focus:bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 outline-none transition-all resize-none"></textarea>
+                    <p id="writeInputHint" class="text-[11px] text-slate-400 mt-1.5">※ UTF-8テキストとしてタグに記録されます。</p>
+                </div>
+
+                <!-- 書き込みボタン -->
+                <button id="startWriteBtn" class="w-full py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-semibold text-sm shadow-md shadow-indigo-200 transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                    <span>書き込み開始</span>
+                </button>
+            </div>
+
+            <!-- 書き込み待機・結果ステータスボックス -->
+            <div id="writeStatusCard" class="hidden rounded-2xl p-4 border shadow-sm animate-fade-in">
+                <div class="flex items-start gap-3">
+                    <div id="writeStatusIconWrap" class="w-9 h-9 rounded-full flex items-center justify-center shrink-0">
+                        <i id="writeStatusIcon" data-lucide="loader-2" class="w-5 h-5"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <h3 id="writeStatusTitle" class="text-sm font-bold">書き込み待機中...</h3>
+                        <p id="writeStatusDesc" class="text-xs mt-0.5 leading-relaxed">NFCタグをスマホの背面にかざしてください。</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- タブ: 履歴 -->
+        <section id="tab-history" class="hidden space-y-4 animate-fade-in">
+            <div class="flex items-center justify-between px-1">
+                <div>
+                    <h2 class="text-base font-bold text-slate-900">操作履歴</h2>
+                    <p class="text-xs text-slate-500">読み取り・書き込みの記録（最大50件）</p>
+                </div>
+                <button id="clearHistoryBtn" class="px-3 py-1.5 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition-colors flex items-center gap-1">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>クリア</span>
+                </button>
+            </div>
+
+            <div id="historyList" class="space-y-2.5">
+                <!-- 履歴アイテムがJSで挿入されます -->
+            </div>
+
+            <div id="historyEmpty" class="bg-white rounded-3xl p-10 text-center border border-slate-200/80 border-dashed">
+                <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+                    <i data-lucide="history" class="w-6 h-6"></i>
+                </div>
+                <p class="text-sm font-semibold text-slate-600">まだ履歴がありません</p>
+                <p class="text-xs text-slate-400 mt-1">タグを読み取るか書き込むとここに表示されます。</p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ボトムナビゲーション（片手操作しやすいタブ） -->
+    <nav class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 z-40 pb-safe">
+        <div class="max-w-md mx-auto grid grid-cols-3 h-16">
+            <button data-tab="read" class="nav-btn flex flex-col items-center justify-center gap-1 text-indigo-600 font-semibold transition-colors">
+                <i data-lucide="scan-line" class="w-5 h-5"></i>
+                <span class="text-[11px]">読み取り</span>
+            </button>
+            <button data-tab="write" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium transition-colors">
+                <i data-lucide="pen-tool" class="w-5 h-5"></i>
+                <span class="text-[11px]">書き込み</span>
+            </button>
+            <button data-tab="history" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 font-medium transition-colors relative">
+                <div class="relative">
+                    <i data-lucide="history" class="w-5 h-5"></i>
+                    <span id="historyBadge" class="hidden absolute -top-1 -right-2 min-w-[16px] h-4 px-1 rounded-full bg-indigo-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+                </div>
+                <span class="text-[11px]">履歴</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 transform -translate-y-2">
+        <div class="bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 whitespace-nowrap">
+            <i id="toastIcon" data-lucide="info" class="w-4 h-4 text-indigo-400"></i>
+            <span id="toastMsg">通知メッセージ</span>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * NFC タグ リーダー＆ライター アプリケーションロジック
+         */
+
+        // 状態管理
+        const state = {
+            isNfcSupported: false,
+            isDemoMode: false,
+            isScanning: false,
+            abortController: null,
+            writeType: 'text', // 'text' | 'url'
+            history: []
+        };
+
+        const HISTORY_KEY = 'web_nfc_manager_history_v1';
+
+        // DOM要素のキャッシュ
+        const els = {
+            modeBadge: document.getElementById('modeBadge'),
+            unsupportedBanner: document.getElementById('unsupportedBanner'),
+            toggleDemoBtn: document.getElementById('toggleDemoBtn'),
+
+            // タブ
+            navBtns: document.querySelectorAll('.nav-btn'),
+            sections: {
+                read: document.getElementById('tab-read'),
+                write: document.getElementById('tab-write'),
+                history: document.getElementById('tab-history'),
+            },
+
+            // 読み取り
+            scanRing1: document.getElementById('scanRing1'),
+            scanRing2: document.getElementById('scanRing2'),
+            scanIconContainer: document.getElementById('scanIconContainer'),
+            scanIcon: document.getElementById('scanIcon'),
+            readStatusTitle: document.getElementById('readStatusTitle'),
+            readStatusDesc: document.getElementById('readStatusDesc'),
+            startReadBtn: document.getElementById('startReadBtn'),
+            stopReadBtn: document.getElementById('stopReadBtn'),
+            readResultContainer: document.getElementById('readResultContainer'),
+            readTimestamp: document.getElementById('readTimestamp'),
+            readSerialNumber: document.getElementById('readSerialNumber'),
+            readRecordsList: document.getElementById('readRecordsList'),
+
+            // 書き込み
+            writeTypeBtns: document.querySelectorAll('.write-type-btn'),
+            writeInputLabel: document.getElementById('writeInputLabel'),
+            writeInput: document.getElementById('writeInput'),
+            writeInputHint: document.getElementById('writeInputHint'),
+            startWriteBtn: document.getElementById('startWriteBtn'),
+            writeStatusCard: document.getElementById('writeStatusCard'),
+            writeStatusIconWrap: document.getElementById('writeStatusIconWrap'),
+            writeStatusIcon: document.getElementById('writeStatusIcon'),
+            writeStatusTitle: document.getElementById('writeStatusTitle'),
+            writeStatusDesc: document.getElementById('writeStatusDesc'),
+
+            // 履歴
+            historyList: document.getElementById('historyList'),
+            historyEmpty: document.getElementById('historyEmpty'),
+            clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+            historyBadge: document.getElementById('historyBadge'),
+
+            // トースト
+            toast: document.getElementById('toast'),
+            toastIcon: document.getElementById('toastIcon'),
+            toastMsg: document.getElementById('toastMsg'),
+        };
+
+        /**
+         * 初期化処理
+         */
+        function init() {
+            lucide.createIcons();
+            checkNfcSupport();
+            loadHistory();
+            bindEvents();
+        }
+
+        /**
+         * Web NFC APIの対応状況を自動判定
+         */
+        function checkNfcSupport() {
+            if ('NDEFReader' in window) {
+                state.isNfcSupported = true;
+                state.isDemoMode = false;
+                updateModeBadge('supported');
+                els.unsupportedBanner.classList.add('hidden');
+            } else {
+                state.isNfcSupported = false;
+                state.isDemoMode = false;
+                updateModeBadge('unsupported');
+                els.unsupportedBanner.classList.remove('hidden');
+            }
+        }
+
+        /**
+         * ヘッダー右上のモードバッジを更新
+         */
+        function updateModeBadge(mode) {
+            if (mode === 'supported') {
+                els.modeBadge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200';
+                els.modeBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span><span>NFC対応</span>';
+            } else if (mode === 'demo') {
+                els.modeBadge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200';
+                els.modeBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></span><span>デモモード</span>';
+            } else {
+                els.modeBadge.className = 'px-2.5 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 bg-amber-50 text-amber-700 border border-amber-200';
+                els.modeBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>非対応</span>';
+            }
+        }
+
+        /**
+         * イベントリスナーの登録
+         */
+        function bindEvents() {
+            // タブ切り替え
+            els.navBtns.forEach(btn => {
+                btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+            });
+
+            // デモモード切り替え
+            els.toggleDemoBtn.addEventListener('click', () => {
+                state.isDemoMode = !state.isDemoMode;
+                if (state.isDemoMode) {
+                    updateModeBadge('demo');
+                    els.toggleDemoBtn.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5"></i><span>デモモード有効中</span>';
+                    els.toggleDemoBtn.classList.replace('bg-amber-600', 'bg-indigo-600');
+                    els.toggleDemoBtn.classList.replace('hover:bg-amber-700', 'hover:bg-indigo-700');
+                    showToast('デモモードを有効にしました', 'sparkles');
+                } else {
+                    updateModeBadge('unsupported');
+                    els.toggleDemoBtn.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i><span>デモモードで体験する</span>';
+                    els.toggleDemoBtn.classList.replace('bg-indigo-600', 'bg-amber-600');
+                    els.toggleDemoBtn.classList.replace('hover:bg-indigo-700', 'hover:bg-amber-700');
+                    showToast('デモモードを解除しました', 'info');
+                }
+                lucide.createIcons();
+            });
+
+            // 読み取り開始・停止
+            els.startReadBtn.addEventListener('click', startReading);
+            els.stopReadBtn.addEventListener('click', stopReading);
+
+            // 書き込みデータ種別切り替え
+            els.writeTypeBtns.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.writeType = btn.dataset.writeType;
+                    els.writeTypeBtns.forEach(b => {
+                        if (b.dataset.writeType === state.writeType) {
+                            b.className = 'write-type-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition-all bg-white text-indigo-600 shadow-sm flex items-center justify-center gap-1.5';
+                        } else {
+                            b.className = 'write-type-btn py-2.5 px-3 rounded-xl text-sm font-semibold transition-all text-slate-600 hover:text-slate-900 flex items-center justify-center gap-1.5';
+                        }
+                    });
+
+                    if (state.writeType === 'text') {
+                        els.writeInputLabel.textContent = '書き込むテキスト';
+                        els.writeInput.placeholder = '例: こんにちは、NFCタグ！';
+                        els.writeInputHint.textContent = '※ UTF-8テキストとしてタグに記録されます。';
+                    } else {
+                        els.writeInputLabel.textContent = '書き込むURL';
+                        els.writeInput.placeholder = '例: https://example.com';
+                        els.writeInputHint.textContent = '※ http:// または https:// で始まるURLを入力してください。';
+                    }
+                });
+            });
+
+            // 書き込み実行
+            els.startWriteBtn.addEventListener('click', startWriting);
+
+            // 履歴クリア
+            els.clearHistoryBtn.addEventListener('click', () => {
+                if (state.history.length === 0) return;
+                state.history = [];
+                saveHistory();
+                renderHistory();
+                showToast('履歴をクリアしました', 'trash-2');
+            });
+        }
+
+        /**
+         * タブ切り替え
+         */
+        function switchTab(tabName) {
+            Object.entries(els.sections).forEach(([key, section]) => {
+                if (key === tabName) {
+                    section.classList.remove('hidden');
+                } else {
+                    section.classList.add('hidden');
+                }
+            });
+
+            els.navBtns.forEach(btn => {
+                if (btn.dataset.tab === tabName) {
+                    btn.classList.remove('text-slate-400', 'font-medium');
+                    btn.classList.add('text-indigo-600', 'font-semibold');
+                } else {
+                    btn.classList.remove('text-indigo-600', 'font-semibold');
+                    btn.classList.add('text-slate-400', 'font-medium');
+                }
+            });
+        }
+
+        /**
+         * NFC読み取り開始
+         */
+        async function startReading() {
+            // 非対応かつデモモードでない場合
+            if (!state.isNfcSupported && !state.isDemoMode) {
+                showToast('非対応環境です。デモモードを有効にしてください', 'alert-triangle');
+                els.unsupportedBanner.scrollIntoView({ behavior: 'smooth' });
+                return;
+            }
+
+            setReadUiState('scanning');
+
+            // デモモードのシミュレーション
+            if (state.isDemoMode) {
+                setTimeout(() => {
+                    if (!state.isScanning) return; // 停止されていたら中断
+                    const mockTags = [
+                        {
+                            serialNumber: '04:A1:B2:C3:D4:E5:80',
+                            records: [
+                                { recordType: 'text', mediaType: null, data: 'ようこそ！会議室AのNFCタグです。' },
+                                { recordType: 'url', mediaType: null, data: 'https://example.com/room-a' }
+                            ]
+                        },
+                        {
+                            serialNumber: '04:88:1F:9A:22:3B:81',
+                            records: [
+                                { recordType: 'url', mediaType: null, data: 'https://google.co.jp' }
+                            ]
+                        },
+                        {
+                            serialNumber: '53:12:4E:7F:00:A9:11',
+                            records: [
+                                { recordType: 'mime', mediaType: 'application/json', data: '{"id":104,"name":"備品ラベル #104"}' }
+                            ]
+                        }
+                    ];
+                    const picked = mockTags[Math.floor(Math.random() * mockTags.length)];
+                    handleReadSuccess(picked.serialNumber, picked.records);
+                }, 1500);
+                return;
+            }
+
+            // 実機での Web NFC API 読み取り
+            try {
+                state.abortController = new AbortController();
+                const ndef = new NDEFReader();
+                await ndef.scan({ signal: state.abortController.signal });
+
+                ndef.onreadingerror = () => {
+                    setReadUiState('error', 'NFCタグを読み取れませんでした。もう一度かざしてください。');
+                };
+
+                ndef.onreading = ({ message, serialNumber }) => {
+                    const parsedRecords = [];
+                    const decoder = new TextDecoder();
+
+                    for (const record of message.records) {
+                        let content = '';
+                        try {
+                            if (record.recordType === 'text') {
+                                const textDecoder = new TextDecoder(record.encoding || 'utf-8');
+                                content = textDecoder.decode(record.data);
+                            } else if (record.recordType === 'url') {
+                                content = decoder.decode(record.data);
+                            } else if (record.recordType === 'mime') {
+                                content = decoder.decode(record.data);
+                            } else {
+                                content = decoder.decode(record.data) || '[バイナリデータ]';
+                            }
+                        } catch (e) {
+                            content = '[デコードできないデータ]';
+                        }
+
+                        parsedRecords.push({
+                            recordType: record.recordType,
+                            mediaType: record.mediaType || null,
+                            data: content
+                        });
+                    }
+
+                    handleReadSuccess(serialNumber || '不明', parsedRecords);
+                };
+
+            } catch (error) {
+                console.error('NFC Read Error:', error);
+                if (error.name === 'AbortError') {
+                    setReadUiState('idle');
+                } else {
+                    setReadUiState('error', `エラー: ${error.message || '読み取りを開始できませんでした'}`);
+                }
+            }
+        }
+
+        /**
+         * 読み取り成功時の共通処理
+         */
+        function handleReadSuccess(serialNumber, records) {
+            const now = new Date();
+            const timeStr = formatTime(now);
+
+            setReadUiState('success');
+            els.readResultContainer.classList.remove('hidden');
+            els.readTimestamp.textContent = timeStr;
+            els.readSerialNumber.textContent = serialNumber;
+
+            // レコードカード生成
+            els.readRecordsList.innerHTML = '';
+            if (records.length === 0) {
+                els.readRecordsList.innerHTML = `
+                    <div class="bg-slate-50 rounded-2xl p-4 text-center text-xs text-slate-500 border border-slate-200 border-dashed">
+                        データレコードは記録されていません（空のタグ）
+                    </div>`;
+            } else {
+                records.forEach((rec, index) => {
+                    const typeInfo = getRecordTypeInfo(rec.recordType);
+                    const isUrl = rec.recordType === 'url';
+                    const safeData = escapeHtml(rec.data);
+
+                    const card = document.createElement('div');
+                    card.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 space-y-2';
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${typeInfo.badgeClass}">
+                                <i data-lucide="${typeInfo.icon}" class="w-3 h-3"></i>
+                                ${typeInfo.label}${rec.mediaType ? ` (${escapeHtml(rec.mediaType)})` : ''}
+                            </span>
+                            <span class="text-[11px] text-slate-400">#${index + 1}</span>
+                        </div>
+                        <div class="text-sm text-slate-800 break-all leading-relaxed font-medium">
+                            ${isUrl ? `<a href="${safeData}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline inline-flex items-center gap-1">${safeData}<i data-lucide="external-link" class="w-3.5 h-3.5 shrink-0"></i></a>` : safeData}
+                        </div>
+                    `;
+                    els.readRecordsList.appendChild(card);
+                });
+            }
+
+            // 履歴に追加
+            addHistory({
+                action: 'read',
+                serialNumber,
+                records,
+                timestamp: now.toISOString(),
+                isDemo: state.isDemoMode
+            });
+
+            lucide.createIcons();
+            showToast('NFCタグを読み取りました', 'check-circle-2');
+        }
+
+        /**
+         * 読み取り停止
+         */
+        function stopReading() {
+            if (state.abortController) {
+                state.abortController.abort();
+                state.abortController = null;
+            }
+            setReadUiState('idle');
+            showToast('スキャンを停止しました', 'info');
+        }
+
+        /**
+         * 読み取り画面のUI状態更新
+         */
+        function setReadUiState(status, customMessage = '') {
+            state.isScanning = (status === 'scanning');
+
+            els.scanRing1.classList.add('hidden');
+            els.scanRing2.classList.add('hidden');
+
+            if (status === 'idle') {
+                els.scanIconContainer.className = 'relative w-20 h-20 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center transition-colors duration-300 z-10 border-4 border-white shadow-md';
+                els.scanIcon.setAttribute('data-lucide', 'smartphone-nfc');
+                els.readStatusTitle.textContent = '待機中';
+                els.readStatusTitle.className = 'text-lg font-bold text-slate-900 mb-1.5';
+                els.readStatusDesc.textContent = 'ボタンを押してNFCタグをスマホの背面にかざしてください';
+                els.startReadBtn.classList.remove('hidden');
+                els.stopReadBtn.classList.add('hidden');
+            } else if (status === 'scanning') {
+                els.scanRing1.classList.remove('hidden');
+                els.scanRing2.classList.remove('hidden');
+                els.scanIconContainer.className = 'relative w-20 h-20 rounded-full bg-indigo-600 text-white flex items-center justify-center transition-colors duration-300 z-10 border-4 border-white shadow-lg shadow-indigo-200';
+                els.scanIcon.setAttribute('data-lucide', 'wifi');
+                els.readStatusTitle.textContent = '読み取り中...';
+                els.readStatusTitle.className = 'text-lg font-bold text-indigo-600 mb-1.5';
+                els.readStatusDesc.textContent = state.isDemoMode ? 'デモタグを検索しています...' : 'NFCタグをスマホの背面にかざしてください';
+                els.startReadBtn.classList.add('hidden');
+                els.stopReadBtn.classList.remove('hidden');
+            } else if (status === 'success') {
+                els.scanIconContainer.className = 'relative w-20 h-20 rounded-full bg-emerald-500 text-white flex items-center justify-center transition-colors duration-300 z-10 border-4 border-white shadow-lg shadow-emerald-200';
+                els.scanIcon.setAttribute('data-lucide', 'check');
+                els.readStatusTitle.textContent = '読み取り成功！';
+                els.readStatusTitle.className = 'text-lg font-bold text-emerald-600 mb-1.5';
+                els.readStatusDesc.textContent = 'タグの情報を取得しました。続けて読み取ることもできます。';
+                els.startReadBtn.classList.remove('hidden');
+                els.stopReadBtn.classList.add('hidden');
+            } else if (status === 'error') {
+                els.scanIconContainer.className = 'relative w-20 h-20 rounded-full bg-rose-500 text-white flex items-center justify-center transition-colors duration-300 z-10 border-4 border-white shadow-lg shadow-rose-200';
+                els.scanIcon.setAttribute('data-lucide', 'alert-circle');
+                els.readStatusTitle.textContent = '読み取りエラー';
+                els.readStatusTitle.className = 'text-lg font-bold text-rose-600 mb-1.5';
+                els.readStatusDesc.textContent = customMessage || 'エラーが発生しました。';
+                els.startReadBtn.classList.remove('hidden');
+                els.stopReadBtn.classList.add('hidden');
+            }
+
+            lucide.createIcons();
+        }
+
+        /**
+         * NFC書き込み開始
+         */
+        async function startWriting() {
+            const value = els.writeInput.value.trim();
+
+            if (!value) {
+                showToast('書き込む内容を入力してください', 'alert-circle');
+                els.writeInput.focus();
+                return;
+            }
+
+            if (state.writeType === 'url' && !/^https?:\/\//i.test(value)) {
+                showToast('URLは http:// または https:// で始めてください', 'alert-circle');
+                els.writeInput.focus();
+                return;
+            }
+
+            if (!state.isNfcSupported && !state.isDemoMode) {
+                showToast('非対応環境です。デモモードを有効にしてください', 'alert-triangle');
+                els.unsupportedBanner.scrollIntoView({ behavior: 'smooth' });
+                return;
+            }
+
+            setWriteUiState('writing', '書き込み待機中...', 'NFCタグをスマホの背面にかざしてください。');
+            els.startWriteBtn.disabled = true;
+            els.startWriteBtn.classList.add('opacity-60');
+
+            // デモモード
+            if (state.isDemoMode) {
+                setTimeout(() => {
+                    handleWriteSuccess(value);
+                }, 1500);
+                return;
+            }
+
+            // 実機での Web NFC API 書き込み
+            try {
+                const ndef = new NDEFReader();
+                const record = state.writeType === 'url'
+                    ? { recordType: 'url', data: value }
+                    : { recordType: 'text', data: value };
+
+                await ndef.write({ records: [record] });
+                handleWriteSuccess(value);
+            } catch (error) {
+                console.error('NFC Write Error:', error);
+                setWriteUiState('error', '書き込みエラー', error.message || 'タグへの書き込みに失敗しました。');
+                els.startWriteBtn.disabled = false;
+                els.startWriteBtn.classList.remove('opacity-60');
+            }
+        }
+
+        /**
+         * 書き込み成功時の共通処理
+         */
+        function handleWriteSuccess(value) {
+            setWriteUiState('success', '書き込み完了！', 'NFCタグにデータを正常に記録しました。');
+            els.startWriteBtn.disabled = false;
+            els.startWriteBtn.classList.remove('opacity-60');
+
+            addHistory({
+                action: 'write',
+                serialNumber: state.isDemoMode ? 'DEMO-TAG-WRITE' : '書き込み完了',
+                records: [{ recordType: state.writeType, mediaType: null, data: value }],
+                timestamp: new Date().toISOString(),
+                isDemo: state.isDemoMode
+            });
+
+            showToast('タグへの書き込みが完了しました', 'check-circle-2');
+        }
+
+        /**
+         * 書き込みステータスカードの更新
+         */
+        function setWriteUiState(status, title, desc) {
+            els.writeStatusCard.classList.remove('hidden');
+            els.writeStatusTitle.textContent = title;
+            els.writeStatusDesc.textContent = desc;
+
+            if (status === 'writing') {
+                els.writeStatusCard.className = 'rounded-2xl p-4 border border-indigo-200 bg-indigo-50 text-indigo-900 shadow-sm animate-fade-in';
+                els.writeStatusIconWrap.className = 'w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center shrink-0';
+                els.writeStatusIcon.setAttribute('data-lucide', 'loader-2');
+                els.writeStatusIcon.classList.add('animate-spin');
+            } else if (status === 'success') {
+                els.writeStatusCard.className = 'rounded-2xl p-4 border border-emerald-200 bg-emerald-50 text-emerald-900 shadow-sm animate-fade-in';
+                els.writeStatusIconWrap.className = 'w-9 h-9 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0';
+                els.writeStatusIcon.setAttribute('data-lucide', 'check');
+                els.writeStatusIcon.classList.remove('animate-spin');
+            } else if (status === 'error') {
+                els.writeStatusCard.className = 'rounded-2xl p-4 border border-rose-200 bg-rose-50 text-rose-900 shadow-sm animate-fade-in';
+                els.writeStatusIconWrap.className = 'w-9 h-9 rounded-full bg-rose-500 text-white flex items-center justify-center shrink-0';
+                els.writeStatusIcon.setAttribute('data-lucide', 'alert-circle');
+                els.writeStatusIcon.classList.remove('animate-spin');
+            }
+
+            lucide.createIcons();
+        }
+
+        /**
+         * 履歴の追加・保存・描画
+         */
+        function addHistory(item) {
+            state.history.unshift(item);
+            if (state.history.length > 50) {
+                state.history = state.history.slice(0, 50);
+            }
+            saveHistory();
+            renderHistory();
+        }
+
+        function saveHistory() {
+            try {
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(state.history));
+            } catch (e) {
+                console.warn('履歴の保存に失敗しました', e);
+            }
+        }
+
+        function loadHistory() {
+            try {
+                const raw = localStorage.getItem(HISTORY_KEY);
+                if (raw) {
+                    state.history = JSON.parse(raw);
+                }
+            } catch (e) {
+                state.history = [];
+            }
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const count = state.history.length;
+
+            // バッジ更新
+            if (count > 0) {
+                els.historyBadge.textContent = count > 99 ? '99+' : count;
+                els.historyBadge.classList.remove('hidden');
+                els.historyEmpty.classList.add('hidden');
+            } else {
+                els.historyBadge.classList.add('hidden');
+                els.historyEmpty.classList.remove('hidden');
+            }
+
+            els.historyList.innerHTML = '';
+
+            state.history.forEach(item => {
+                const isRead = item.action === 'read';
+                const dateObj = new Date(item.timestamp);
+                const timeStr = `${dateObj.getMonth() + 1}/${dateObj.getDate()} ${formatTime(dateObj)}`;
+                const previewText = item.records && item.records.length > 0
+                    ? item.records[0].data
+                    : 'データなし';
+
+                const el = document.createElement('div');
+                el.className = 'bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 flex gap-3 items-start';
+                el.innerHTML = `
+                    <div class="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center ${isRead ? 'bg-indigo-50 text-indigo-600' : 'bg-emerald-50 text-emerald-600'}">
+                        <i data-lucide="${isRead ? 'scan-line' : 'pen-tool'}" class="w-4 h-4"></i>
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-bold ${isRead ? 'text-indigo-700' : 'text-emerald-700'}">${isRead ? '読み取り' : '書き込み'}</span>
+                                ${item.isDemo ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-medium">DEMO</span>' : ''}
+                            </div>
+                            <span class="text-[11px] text-slate-400 shrink-0">${timeStr}</span>
+                        </div>
+                        <p class="text-sm text-slate-800 truncate font-medium">${escapeHtml(previewText)}</p>
+                        <p class="text-[11px] text-slate-400 font-mono mt-1 truncate">UID: ${escapeHtml(item.serialNumber)}</p>
+                    </div>
+                `;
+                els.historyList.appendChild(el);
+            });
+
+            lucide.createIcons();
+        }
+
+        /**
+         * ユーティリティ関数
+         */
+        function getRecordTypeInfo(type) {
+            switch (type) {
+                case 'text':
+                    return { label: 'テキスト', icon: 'type', badgeClass: 'bg-blue-50 text-blue-700' };
+                case 'url':
+                    return { label: 'URL', icon: 'link', badgeClass: 'bg-indigo-50 text-indigo-700' };
+                case 'mime':
+                    return { label: 'MIME', icon: 'file-code', badgeClass: 'bg-purple-50 text-purple-700' };
+                default:
+                    return { label: type || 'その他', icon: 'file', badgeClass: 'bg-slate-100 text-slate-700' };
+            }
+        }
+
+        function formatTime(date) {
+            return date.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function copyTextById(id) {
+            const text = document.getElementById(id).textContent;
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast('UIDをコピーしました', 'copy');
+            } catch (e) {
+                showToast('コピーに失敗しました', 'alert-circle');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        let toastTimer = null;
+        function showToast(message, iconName = 'info') {
+            els.toastMsg.textContent = message;
+            els.toastIcon.setAttribute('data-lucide', iconName);
+            lucide.createIcons();
+
+            els.toast.classList.remove('opacity-0', '-translate-y-2');
+            els.toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                els.toast.classList.remove('opacity-100', 'translate-y-0');
+                els.toast.classList.add('opacity-0', '-translate-y-2');
+            }, 2500);
+        }
+
+        // アプリ起動
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
