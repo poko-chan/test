@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Voton NFC-Unlimited</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'],
+                        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+                    },
+                    colors: {
+                        kinari: {
+                            bg: '#F7F4EC',
+                            surface: '#EFEADF',
+                            border: '#E0DAC9',
+                            muted: '#8C8474',
+                            dark: '#3D372E'
+                        },
+                        voton: {
+                            deep: '#1E3A8A',
+                            royal: '#2563EB',
+                            bright: '#3B82F6',
+                            soft: '#EFF6FF'
+                        }
+                    },
+                    animation: {
+                        'radar': 'radar 2.2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite',
+                        'fade-in': 'fade-in 0.25s ease-out forwards',
+                    },
+                    keyframes: {
+                        'radar': {
+                            '0%': { transform: 'scale(0.85)', opacity: '0.85' },
+                            '100%': { transform: 'scale(2.15)', opacity: '0' },
+                        },
+                        'fade-in': {
+                            '0%': { opacity: '0', transform: 'translateY(6px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F7F4EC;
+            color: #1F2937;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .pb-safe {
+            padding-bottom: env(safe-area-inset-bottom, 0.75rem);
+        }
+        .custom-scroll::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background-color: #C7BFA9;
+            border-radius: 9999px;
+        }
+        .card-kinari {
+            background-color: #FFFFFF;
+            border: 1px solid #E0DAC9;
+            box-shadow: 0 2px 10px -3px rgba(30, 58, 138, 0.06);
+        }
+        .tab-active {
+            color: #1E3A8A;
+        }
+        .tab-active .tab-pill {
+            background-color: #EFF6FF;
+            color: #2563EB;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans antialiased selection:bg-blue-100 selection:text-voton-deep">
+
+    <!-- ヘッダー -->
+    <header class="sticky top-0 z-30 bg-[#F7F4EC]/95 backdrop-blur-md border-b border-kinari-border">
+        <div class="max-w-lg mx-auto px-4 h-16 flex items-center justify-between gap-2">
+            <!-- ブランドロゴ -->
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-voton-deep to-voton-royal text-white flex items-center justify-center shadow-sm shrink-0">
+                    <i data-lucide="nfc" class="w-5 h-5"></i>
+                </div>
+                <div class="truncate">
+                    <h1 class="text-[15px] font-bold tracking-tight text-voton-deep leading-tight truncate">
+                        Voton <span class="text-voton-royal">NFC-Unlimited</span>
+                    </h1>
+                    <p class="text-[10px] font-medium text-kinari-muted tracking-wide uppercase">Web NFC Studio • Kinari Edition</p>
+                </div>
+            </div>
+
+            <!-- クイック操作（バイブトグル・デモモード） -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="hapticToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl border border-kinari-border bg-white text-voton-deep hover:bg-voton-soft transition-colors flex items-center gap-1 text-xs font-semibold shadow-sm" title="バイブレーション ON/OFF">
+                    <i id="hapticIcon" data-lucide="vibrate" class="w-3.5 h-3.5 text-voton-royal"></i>
+                    <span id="hapticLabel" class="hidden sm:inline">振動ON</span>
+                </button>
+                <button id="demoToggleBtn" type="button" class="px-2.5 py-1.5 rounded-xl border border-kinari-border bg-kinari-surface text-kinari-dark hover:bg-white transition-colors flex items-center gap-1 text-xs font-semibold shadow-sm" title="デモモード切替">
+                    <span id="demoDot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                    <span>デモ</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 環境警告バナー（非対応・iframe時） -->
+    <div id="envBanner" class="hidden max-w-lg mx-auto w-full px-4 pt-3">
+        <div class="rounded-2xl bg-[#EFEADF] border border-kinari-border p-3.5 flex gap-3 items-start">
+            <i data-lucide="info" class="w-5 h-5 text-voton-deep shrink-0 mt-0.5"></i>
+            <div class="text-xs text-kinari-dark space-y-1.5 flex-1">
+                <p id="envBannerTitle" class="font-bold text-voton-deep">Web NFC非対応環境です</p>
+                <p id="envBannerDesc" class="leading-relaxed">
+                    実機でのNFC読み書きには <strong>Android版Google Chrome（HTTPS・iframe外）</strong> が必要です。右上の「デモ」ボタンで全機能を体験できます。
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- メインコンテンツ -->
+    <main class="flex-1 max-w-lg mx-auto w-full px-4 py-4 pb-28 space-y-4">
+
+        <!-- ==================== タブ1: 読み取り ==================== -->
+        <section id="tab-read" class="space-y-4 animate-fade-in">
+            <!-- スキャンコントロールカード -->
+            <div class="card-kinari rounded-3xl p-6 text-center relative overflow-hidden">
+                <!-- ステータスバー -->
+                <div class="flex items-center justify-between gap-2 pb-4 mb-5 border-b border-kinari-border/70">
+                    <label for="continuousToggle" class="flex items-center gap-2 cursor-pointer select-none">
+                        <input id="continuousToggle" type="checkbox" class="sr-only peer">
+                        <div class="w-9 h-5 bg-kinari-surface border border-kinari-border rounded-full peer peer-checked:bg-voton-royal transition-colors relative">
+                            <div class="absolute left-0.5 top-0.5 w-3.5 h-3.5 bg-white rounded-full shadow transition-transform peer-checked:translate-x-4"></div>
+                        </div>
+                        <span class="text-xs font-semibold text-kinari-dark">連続スキャン</span>
+                    </label>
+                    <div class="flex items-center gap-1.5 bg-kinari-surface px-2.5 py-1 rounded-full border border-kinari-border/80">
+                        <span class="text-[11px] text-kinari-muted font-medium">読取数</span>
+                        <span id="scanCount" class="text-xs font-mono font-bold text-voton-deep">0</span>
+                    </div>
+                </div>
+
+                <!-- レーダーアニメーション -->
+                <div class="relative w-28 h-28 mx-auto mb-4 flex items-center justify-center">
+                    <div id="radar1" class="hidden absolute inset-0 rounded-full bg-voton-royal/20 animate-radar"></div>
+                    <div id="radar2" class="hidden absolute inset-0 rounded-full bg-voton-bright/15 animate-radar" style="animation-delay: 0.7s;"></div>
+                    <div id="scanCircle" class="relative z-10 w-20 h-20 rounded-full bg-kinari-surface border-4 border-white shadow-md flex items-center justify-center text-voton-deep transition-all duration-300">
+                        <i id="scanIcon" data-lucide="smartphone-nfc" class="w-9 h-9"></i>
+                    </div>
+                </div>
+
+                <h2 id="readTitle" class="text-lg font-bold text-voton-deep mb-1">スキャン待機中</h2>
+                <p id="readDesc" class="text-xs text-kinari-muted mb-5 min-h-[2rem] flex items-center justify-center leading-relaxed px-2">
+                    ボタンを押してNFCタグをスマホの背面にかざしてください
+                </p>
+
+                <!-- 権限エラーガイド -->
+                <div id="permissionErrorBox" class="hidden mb-4 text-left rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-900 space-y-1.5">
+                    <p class="font-bold flex items-center gap-1.5 text-rose-700">
+                        <i data-lucide="shield-alert" class="w-4 h-4 shrink-0"></i>
+                        <span>NFC権限エラー（permission denied）の対処法</span>
+                    </p>
+                    <ul class="list-disc list-inside space-y-1 text-rose-800 leading-relaxed">
+                        <li>アドレスバー左のアイコン（鍵・設定）→「権限」→<strong>NFCを「許可」</strong>にして再読み込み。</li>
+                        <li>プレビュー枠（iframe）内では自動拒否されるため、<strong>HTTPS環境で直接URLを開いて</strong>ください。</li>
+                        <li>スマホ本体の設定でNFC機能がONになっているか確認してください。</li>
+                    </ul>
+                </div>
+
+                <!-- 開始・停止ボタン -->
+                <button id="startReadBtn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-voton-deep to-voton-royal hover:opacity-95 active:scale-[0.98] text-white font-semibold text-sm shadow-md shadow-blue-900/15 transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="scan-line" class="w-4 h-4"></i>
+                    <span>読み取りを開始</span>
+                </button>
+                <button id="stopReadBtn" type="button" class="hidden w-full py-3.5 px-4 rounded-2xl bg-kinari-surface hover:bg-kinari-border/60 active:scale-[0.98] text-kinari-dark font-semibold text-sm border border-kinari-border transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="square" class="w-4 h-4"></i>
+                    <span>スキャンを停止</span>
+                </button>
+
+                <!-- デモモード専用クイック読取 -->
+                <div id="demoReadPanel" class="hidden mt-5 pt-4 border-t border-kinari-border/70 text-left space-y-2">
+                    <p class="text-[11px] font-bold text-voton-deep flex items-center gap-1.5">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-voton-royal"></i>
+                        <span>デモモード：擬似スキャン</span>
+                    </p>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-demo="texturl" class="demo-scan-btn py-2 px-2 rounded-xl bg-voton-soft border border-blue-200 text-voton-deep text-[11px] font-semibold hover:bg-blue-100 transition-colors">
+                            テキスト/URL
+                        </button>
+                        <button type="button" data-demo="empty" class="demo-scan-btn py-2 px-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-semibold hover:bg-amber-100 transition-colors">
+                            空/ホテルキー
+                        </button>
+                        <button type="button" data-demo="binary" class="demo-scan-btn py-2 px-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-semibold hover:bg-slate-200 transition-colors">
+                            未知バイナリ
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 読み取り結果表示エリア -->
+            <div id="readResultArea" class="hidden space-y-3 animate-fade-in">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="text-sm font-bold text-voton-deep flex items-center gap-1.5">
+                        <i data-lucide="check-circle-2" class="w-4 h-4 text-voton-royal"></i>
+                        <span>スキャン結果</span>
+                    </h3>
+                    <div class="flex items-center gap-1.5">
+                        <button id="favLatestBtn" type="button" class="p-1.5 rounded-lg bg-white border border-kinari-border text-kinari-muted hover:text-amber-500 transition-colors" title="お気に入りにピン留め">
+                            <i data-lucide="star" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button id="copyAllBtn" type="button" class="px-2.5 py-1 rounded-lg bg-white border border-kinari-border hover:bg-kinari-surface text-kinari-dark text-[11px] font-semibold flex items-center gap-1">
+                            <i data-lucide="copy" class="w-3 h-3"></i>コピー
+                        </button>
+                        <button id="downloadJsonBtn" type="button" class="px-2.5 py-1 rounded-lg bg-voton-soft border border-blue-200 hover:bg-blue-100 text-voton-deep text-[11px] font-semibold flex items-center gap-1">
+                            <i data-lucide="download" class="w-3 h-3"></i>JSON
+                        </button>
+                    </div>
+                </div>
+
+                <!-- UID強調カード（空タグ時でも必ず大きく表示） -->
+                <div class="rounded-2xl bg-gradient-to-br from-voton-deep to-[#172554] text-white p-4 shadow-md space-y-2.5">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-blue-200 uppercase tracking-wider">シリアル番号 (UID)</span>
+                        <span id="readTimeBadge" class="text-[10px] font-mono text-blue-200 bg-white/10 px-2 py-0.5 rounded-full">--:--:--</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <code id="resultUid" class="text-lg sm:text-xl font-mono font-bold tracking-wider text-white break-all">--:--:--:--</code>
+                        <button type="button" onclick="copyTextById('resultUid', 'UIDをコピーしました')" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold shrink-0 flex items-center gap-1 transition-colors">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i>UIDコピー
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 空NDEFレコード時の明示案内 -->
+                <div id="emptyNdefNotice" class="hidden rounded-2xl bg-amber-50 border border-amber-200 p-4 flex items-start gap-2.5 text-xs text-amber-900">
+                    <i data-lucide="credit-card" class="w-5 h-5 text-amber-600 shrink-0 mt-0.5"></i>
+                    <div class="space-y-1 leading-relaxed">
+                        <p class="font-bold">NDEFレコードは空です（独自形式のカード、または未書き込みタグの可能性があります）</p>
+                        <p class="text-amber-800">ホテルのカードキーなどはブラウザの仕様上UIDのみ取得できます。上のUIDをコピーして識別にご利用ください。</p>
+                    </div>
+                </div>
+
+                <!-- メモ / タグラベル追加 -->
+                <div class="card-kinari rounded-2xl p-3 flex items-center gap-2">
+                    <i data-lucide="tag" class="w-4 h-4 text-voton-royal shrink-0 ml-1"></i>
+                    <input id="tagNoteInput" type="text" placeholder="このタグにメモ・ラベルを追加（履歴に保存）" class="flex-1 text-xs bg-transparent outline-none text-kinari-dark placeholder-kinari-muted">
+                    <button id="saveNoteBtn" type="button" class="px-3 py-1.5 rounded-xl bg-voton-deep text-white text-xs font-semibold hover:bg-voton-royal transition-colors shrink-0">保存</button>
+                </div>
+
+                <!-- レコード詳細リスト -->
+                <div id="recordsContainer" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- ==================== タブ2: 書き込み ==================== -->
+        <section id="tab-write" class="hidden space-y-4 animate-fade-in">
+            <div class="card-kinari rounded-3xl p-5 space-y-4">
+                <div>
+                    <h2 class="text-base font-bold text-voton-deep">NFCタグへ書き込み</h2>
+                    <p class="text-xs text-kinari-muted mt-0.5">6種類のデータ形式から選んでタグに書き込めます。</p>
+                </div>
+
+                <!-- クイックテンプレート -->
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" data-tpl="text" class="tpl-btn px-2.5 py-1 rounded-lg bg-kinari-surface hover:bg-voton-soft text-kinari-dark hover:text-voton-deep text-[11px] font-semibold border border-kinari-border/70 transition-colors">👋 挨拶</button>
+                    <button type="button" data-tpl="url" class="tpl-btn px-2.5 py-1 rounded-lg bg-kinari-surface hover:bg-voton-soft text-kinari-dark hover:text-voton-deep text-[11px] font-semibold border border-kinari-border/70 transition-colors">🌐 URL</button>
+                    <button type="button" data-tpl="json" class="tpl-btn px-2.5 py-1 rounded-lg bg-kinari-surface hover:bg-voton-soft text-kinari-dark hover:text-voton-deep text-[11px] font-semibold border border-kinari-border/70 transition-colors">📦 JSON</button>
+                    <button type="button" data-tpl="wifi" class="tpl-btn px-2.5 py-1 rounded-lg bg-kinari-surface hover:bg-voton-soft text-kinari-dark hover:text-voton-deep text-[11px] font-semibold border border-kinari-border/70 transition-colors">📶 Wi-Fi</button>
+                    <button type="button" data-tpl="vcard" class="tpl-btn px-2.5 py-1 rounded-lg bg-kinari-surface hover:bg-voton-soft text-kinari-dark hover:text-voton-deep text-[11px] font-semibold border border-kinari-border/70 transition-colors">👤 vCard</button>
+                </div>
+
+                <!-- 6種タイプ選択 -->
+                <div class="grid grid-cols-3 gap-1.5 p-1 bg-kinari-surface rounded-2xl border border-kinari-border/70">
+                    <button type="button" data-wtype="text" class="wtype-btn py-2 rounded-xl text-xs font-semibold bg-white text-voton-deep shadow-sm transition-all">テキスト</button>
+                    <button type="button" data-wtype="url" class="wtype-btn py-2 rounded-xl text-xs font-semibold text-kinari-muted hover:text-voton-deep transition-all">URL</button>
+                    <button type="button" data-wtype="mime" class="wtype-btn py-2 rounded-xl text-xs font-semibold text-kinari-muted hover:text-voton-deep transition-all">MIME</button>
+                    <button type="button" data-wtype="hex" class="wtype-btn py-2 rounded-xl text-xs font-semibold text-kinari-muted hover:text-voton-deep transition-all">Hex</button>
+                    <button type="button" data-wtype="wifi" class="wtype-btn py-2 rounded-xl text-xs font-semibold text-kinari-muted hover:text-voton-deep transition-all">Wi-Fi</button>
+                    <button type="button" data-wtype="vcard" class="wtype-btn py-2 rounded-xl text-xs font-semibold text-kinari-muted hover:text-voton-deep transition-all">vCard</button>
+                </div>
+
+                <!-- MIMEタイプ入力 -->
+                <div id="wMimeBox" class="hidden">
+                    <label for="wMimeType" class="block text-xs font-semibold text-kinari-dark mb-1">MIMEタイプ</label>
+                    <input id="wMimeType" type="text" value="application/json" class="w-full rounded-xl border border-kinari-border bg-kinari-bg/60 px-3 py-2 text-xs font-mono outline-none focus:bg-white focus:border-voton-royal">
+                </div>
+
+                <!-- Wi-Fi設定フォーム -->
+                <div id="wWifiBox" class="hidden space-y-2.5 bg-kinari-bg/70 p-3.5 rounded-2xl border border-kinari-border/80">
+                    <div>
+                        <label for="wifiSsid" class="block text-[11px] font-semibold text-kinari-dark mb-1">SSID（ネットワーク名）*</label>
+                        <input id="wifiSsid" type="text" placeholder="MyHomeWiFi" class="w-input w-full rounded-xl border border-kinari-border bg-white px-3 py-2 text-xs outline-none focus:border-voton-royal">
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label for="wifiPass" class="block text-[11px] font-semibold text-kinari-dark mb-1">パスワード</label>
+                            <input id="wifiPass" type="text" placeholder="password123" class="w-input w-full rounded-xl border border-kinari-border bg-white px-3 py-2 text-xs font-mono outline-none focus:border-voton-royal">
+                        </div>
+                        <div>
+                            <label for="wifiAuth" class="block text-[11px] font-semibold text-kinari-dark mb-1">暗号化方式</label>
+                            <select id="wifiAuth" class="w-input w-full rounded-xl border border-kinari-border bg-white px-2.5 py-2 text-xs outline-none focus:border-voton-royal">
+                                <option value="WPA">WPA / WPA2</option>
+                                <option value="WEP">WEP</option>
+                                <option value="nopass">なし (Open)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- vCardフォーム -->
+                <div id="wVcardBox" class="hidden space-y-2.5 bg-kinari-bg/70 p-3.5 rounded-2xl border border-kinari-border/80">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <div>
+                            <label for="vcName" class="block text-[11px] font-semibold text-kinari-dark mb-1">氏名 *</label>
+                            <input id="vcName" type="text" placeholder="山田 太郎" class="w-input w-full rounded-xl border border-kinari-border bg-white px-3 py-2 text-xs outline-none focus:border-voton-royal">
+                        </div>
+                        <div>
+                            <label for="vcTel" class="block text-[11px] font-semibold text-kinari-dark mb-1">電話番号</label>
+                            <input id="vcTel" type="tel" placeholder="090-1234-5678" class="w-input w-full rounded-xl border border-kinari-border bg-white px-3 py-2 text-xs font-mono outline-none focus:border-voton-royal">
+                        </div>
+                    </div>
+                    <div>
+                        <label for="vcEmail" class="block text-[11px] font-semibold text-kinari-dark mb-1">メールアドレス</label>
+                        <input id="vcEmail" type="email" placeholder="taro@example.com" class="w-input w-full rounded-xl border border-kinari-border bg-white px-3 py-2 text-xs outline-none focus:border-voton-royal">
+                    </div>
+                </div>
+
+                <!-- 標準テキストエリア -->
+                <div id="wStandardBox">
+                    <label id="wLabel" for="wText" class="block text-xs font-semibold text-kinari-dark mb-1">書き込むテキスト</label>
+                    <textarea id="wText" rows="4" placeholder="例: こんにちは、Voton NFC-Unlimited！" class="w-input w-full rounded-2xl border border-kinari-border bg-kinari-bg/50 px-3.5 py-2.5 text-sm outline-none focus:bg-white focus:border-voton-royal transition-colors resize-y"></textarea>
+                </div>
+
+                <!-- バイト容量バー（NTAG213: 144 bytes目安） -->
+                <div class="space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px]">
+                        <span class="font-medium text-kinari-muted">データ容量（UTF-8）</span>
+                        <span id="capacityText" class="font-mono font-bold text-voton-deep">0 / 144 bytes (NTAG213目安)</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-kinari-surface overflow-hidden">
+                        <div id="capacityBar" class="h-full rounded-full bg-voton-royal transition-all duration-200" style="width: 0%;"></div>
+                    </div>
+                </div>
+
+                <button id="startWriteBtn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-voton-deep to-voton-royal hover:opacity-95 active:scale-[0.98] text-white font-semibold text-sm shadow-md transition-all flex items-center justify-center gap-2">
+                    <i data-lucide="pen-tool" class="w-4 h-4"></i>
+                    <span>NFCタグに書き込む</span>
+                </button>
+            </div>
+
+            <!-- 書き込み結果フィードバック -->
+            <div id="writeStatusCard" class="hidden rounded-2xl p-4 border text-xs animate-fade-in"></div>
+        </section>
+
+        <!-- ==================== タブ3: 履歴 ==================== -->
+        <section id="tab-history" class="hidden space-y-4 animate-fade-in">
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div>
+                    <h2 class="text-base font-bold text-voton-deep">操作履歴</h2>
+                    <p class="text-[11px] text-kinari-muted">最大100件をブラウザ内に自動保存</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <button id="exportJsonBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white border border-kinari-border hover:bg-voton-soft text-voton-deep text-[11px] font-semibold">JSON</button>
+                    <button id="exportCsvBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white border border-kinari-border hover:bg-voton-soft text-voton-deep text-[11px] font-semibold">CSV</button>
+                    <button id="clearHistoryBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold">全消去</button>
+                </div>
+            </div>
+
+            <div class="card-kinari rounded-2xl p-3 space-y-2.5">
+                <div class="relative">
+                    <i data-lucide="search" class="w-4 h-4 text-kinari-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input id="historySearch" type="text" placeholder="UID・テキスト・Hex・メモで検索..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-kinari-bg border border-kinari-border text-xs outline-none focus:bg-white focus:border-voton-royal">
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                    <button type="button" data-hfilter="all" class="hfilter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-voton-deep text-white">すべて</button>
+                    <button type="button" data-hfilter="read" class="hfilter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-kinari-surface text-kinari-dark">読み取り</button>
+                    <button type="button" data-hfilter="write" class="hfilter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-kinari-surface text-kinari-dark">書き込み</button>
+                    <button type="button" data-hfilter="fav" class="hfilter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-kinari-surface text-kinari-dark flex items-center gap-1"><i data-lucide="star" class="w-3 h-3"></i>お気に入り</button>
+                </div>
+            </div>
+
+            <div id="historyList" class="space-y-2.5"></div>
+            <div id="historyEmpty" class="hidden card-kinari rounded-3xl p-8 text-center border-dashed">
+                <p class="text-sm font-semibold text-kinari-dark">該当する履歴がありません</p>
+                <p class="text-xs text-kinari-muted mt-1">タグの読み取りや書き込みを行うと記録されます。</p>
+            </div>
+        </section>
+
+        <!-- ==================== タブ4: ツール ==================== -->
+        <section id="tab-tools" class="hidden space-y-4 animate-fade-in">
+            <!-- Text ⇄ Hex コンバーター -->
+            <div class="card-kinari rounded-3xl p-5 space-y-3">
+                <h2 class="text-sm font-bold text-voton-deep flex items-center gap-1.5">
+                    <i data-lucide="arrow-left-right" class="w-4 h-4 text-voton-royal"></i>
+                    <span>Text ⇄ Hex コンバーター (UTF-8)</span>
+                </h2>
+                <div>
+                    <label for="convText" class="block text-[11px] font-semibold text-kinari-muted mb-1">テキスト</label>
+                    <textarea id="convText" rows="2" placeholder="変換したい文字を入力..." class="w-full rounded-xl border border-kinari-border bg-kinari-bg/60 px-3 py-2 text-xs outline-none focus:bg-white focus:border-voton-royal"></textarea>
+                </div>
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label for="convHex" class="block text-[11px] font-semibold text-kinari-muted">Hex（16進数）</label>
+                        <button type="button" onclick="copyTextById('convHex', 'Hexをコピーしました')" class="text-[10px] font-semibold text-voton-royal">コピー</button>
+                    </div>
+                    <textarea id="convHex" rows="2" placeholder="例: 48 65 6C 6C 6F" class="w-full rounded-xl border border-kinari-border bg-kinari-bg/60 px-3 py-2 text-xs font-mono outline-none focus:bg-white focus:border-voton-royal"></textarea>
+                </div>
+            </div>
+
+            <!-- UID フォーマッター -->
+            <div class="card-kinari rounded-3xl p-5 space-y-3">
+                <h2 class="text-sm font-bold text-voton-deep flex items-center gap-1.5">
+                    <i data-lucide="hash" class="w-4 h-4 text-voton-royal"></i>
+                    <span>UID フォーマッター</span>
+                </h2>
+                <input id="uidInput" type="text" placeholder="例: 04a1b2c3d4" class="w-full rounded-xl border border-kinari-border bg-kinari-bg/60 px-3 py-2 text-xs font-mono outline-none focus:bg-white focus:border-voton-royal">
+                <div class="grid grid-cols-1 gap-2 text-xs">
+                    <div class="flex items-center justify-between bg-kinari-bg px-3 py-2 rounded-xl border border-kinari-border/70">
+                        <span class="text-[11px] text-kinari-muted">コロン大文字</span>
+                        <code id="uidColonUpper" class="font-mono font-semibold text-voton-deep">--</code>
+                    </div>
+                    <div class="flex items-center justify-between bg-kinari-bg px-3 py-2 rounded-xl border border-kinari-border/70">
+                        <span class="text-[11px] text-kinari-muted">スペース区切り</span>
+                        <code id="uidSpace" class="font-mono font-semibold text-voton-deep">--</code>
+                    </div>
+                    <div class="flex items-center justify-between bg-kinari-bg px-3 py-2 rounded-xl border border-kinari-border/70">
+                        <span class="text-[11px] text-kinari-muted">バイト逆順 (Endian)</span>
+                        <code id="uidReversed" class="font-mono font-semibold text-voton-deep">--</code>
+                    </div>
+                </div>
+            </div>
+
+            <!-- バイブレーションテスト -->
+            <div class="card-kinari rounded-3xl p-5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-sm font-bold text-voton-deep flex items-center gap-1.5">
+                        <i data-lucide="vibrate" class="w-4 h-4 text-voton-royal"></i>
+                        <span>バイブレーションテスト</span>
+                    </h2>
+                    <span id="vibSupportBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-kinari-surface text-kinari-muted">判定中</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" data-vtest="tap" class="vtest-btn py-2.5 rounded-xl bg-kinari-surface hover:bg-voton-soft border border-kinari-border text-xs font-semibold text-voton-deep">単発（タップ）</button>
+                    <button type="button" data-vtest="read" class="vtest-btn py-2.5 rounded-xl bg-voton-soft hover:bg-blue-100 border border-blue-200 text-xs font-semibold text-voton-deep">成功（2回振動）</button>
+                    <button type="button" data-vtest="write" class="vtest-btn py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-xs font-semibold text-emerald-800">書込完了（長短長）</button>
+                    <button type="button" data-vtest="error" class="vtest-btn py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-semibold text-rose-800">エラー（3回振動）</button>
+                </div>
+            </div>
+
+            <!-- 環境診断 -->
+            <div class="card-kinari rounded-3xl p-5 space-y-2.5">
+                <h2 class="text-sm font-bold text-voton-deep flex items-center gap-1.5">
+                    <i data-lucide="cpu" class="w-4 h-4 text-voton-royal"></i>
+                    <span>環境診断</span>
+                </h2>
+                <div id="diagList" class="space-y-1.5 text-xs"></div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 書き込み待機オーバーレイ -->
+    <div id="writeOverlay" class="hidden fixed inset-0 z-50 bg-voton-deep/50 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="card-kinari rounded-3xl p-6 max-w-xs w-full text-center space-y-4 animate-fade-in">
+            <div class="relative w-20 h-20 mx-auto flex items-center justify-center">
+                <div class="absolute inset-0 rounded-full bg-voton-royal/25 animate-radar"></div>
+                <div class="relative w-14 h-14 rounded-full bg-voton-royal text-white flex items-center justify-center shadow-lg">
+                    <i data-lucide="nfc" class="w-7 h-7"></i>
+                </div>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-voton-deep">書き込み待機中...</h3>
+                <p class="text-xs text-kinari-muted mt-1 leading-relaxed">NFCタグをスマホの背面にかざしたまま動かさないでください。</p>
+            </div>
+            <button id="cancelWriteBtn" type="button" class="w-full py-2.5 rounded-xl bg-kinari-surface hover:bg-kinari-border/70 text-kinari-dark text-xs font-semibold">キャンセル</button>
+        </div>
+    </div>
+
+    <!-- ボトムナビゲーション（4タブ） -->
+    <nav class="fixed bottom-0 inset-x-0 bg-[#F7F4EC]/95 backdrop-blur-md border-t border-kinari-border z-40 pb-safe">
+        <div class="max-w-lg mx-auto grid grid-cols-4 h-16 px-2">
+            <button type="button" data-tab="read" class="nav-btn tab-active flex flex-col items-center justify-center gap-0.5 text-kinari-muted transition-colors">
+                <span class="tab-pill px-4 py-1 rounded-full transition-colors"><i data-lucide="scan-line" class="w-5 h-5"></i></span>
+                <span class="text-[10px] font-semibold">読み取り</span>
+            </button>
+            <button type="button" data-tab="write" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-kinari-muted transition-colors">
+                <span class="tab-pill px-4 py-1 rounded-full transition-colors"><i data-lucide="pen-tool" class="w-5 h-5"></i></span>
+                <span class="text-[10px] font-semibold">書き込み</span>
+            </button>
+            <button type="button" data-tab="history" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-kinari-muted transition-colors relative">
+                <span class="tab-pill px-4 py-1 rounded-full transition-colors relative">
+                    <i data-lucide="history" class="w-5 h-5"></i>
+                    <span id="historyBadge" class="hidden absolute -top-0.5 right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-voton-royal text-white text-[9px] font-bold flex items-center justify-center">0</span>
+                </span>
+                <span class="text-[10px] font-semibold">履歴</span>
+            </button>
+            <button type="button" data-tab="tools" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-kinari-muted transition-colors">
+                <span class="tab-pill px-4 py-1 rounded-full transition-colors"><i data-lucide="wrench" class="w-5 h-5"></i></span>
+                <span class="text-[10px] font-semibold">ツール</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- トースト通知 -->
+    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-300 -translate-y-2">
+        <div class="bg-voton-deep text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2 whitespace-nowrap">
+            <i id="toastIcon" data-lucide="info" class="w-4 h-4 text-blue-300"></i>
+            <span id="toastMsg">通知</span>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_HISTORY = 'voton_nfc_unlimited_history_v1';
+        const STORAGE_HAPTIC = 'voton_nfc_unlimited_haptic_v1';
+        const MAX_HISTORY = 100;
+        const NTAG213_CAPACITY = 144;
+
+        const state = {
+            isNfcSupported: 'NDEFReader' in window,
+            isInIframe: false,
+            isHttps: location.protocol === 'https:' || location.hostname === 'localhost',
+            isVibSupported: 'vibrate' in navigator,
+            hapticsEnabled: true,
+            isDemoMode: false,
+            continuous: false,
+            scanCount: 0,
+            scanAbort: null,
+            writeAbort: null,
+            writeType: 'text',
+            latestEntry: null,
+            history: [],
+            historyFilter: 'all',
+            historySearch: ''
+        };
+
+        const el = id => document.getElementById(id);
+
+        /**
+         * バイブレーション（Haptics）制御
+         */
+        function triggerHaptic(type) {
+            if (!state.hapticsEnabled || !state.isVibSupported) return;
+            const patterns = {
+                tap: 18,
+                read: [60, 50, 80],
+                write: [140, 60, 50, 60, 160],
+                error: [100, 50, 100, 50, 100]
+            };
+            try { navigator.vibrate(patterns[type] || 20); } catch (e) {}
+        }
+
+        function updateHapticUI() {
+            const btn = el('hapticToggleBtn');
+            const label = el('hapticLabel');
+            const icon = el('hapticIcon');
+            if (state.hapticsEnabled) {
+                btn.className = 'px-2.5 py-1.5 rounded-xl border border-blue-200 bg-voton-soft text-voton-deep transition-colors flex items-center gap-1 text-xs font-semibold shadow-sm';
+                label.textContent = '振動ON';
+                icon.setAttribute('data-lucide', 'vibrate');
+            } else {
+                btn.className = 'px-2.5 py-1.5 rounded-xl border border-kinari-border bg-white text-kinari-muted transition-colors flex items-center gap-1 text-xs font-semibold shadow-sm';
+                label.textContent = '振動OFF';
+                icon.setAttribute('data-lucide', 'vibrate-off');
+            }
+            lucide.createIcons();
+        }
+
+        /**
+         * 初期化
+         */
+        function init() {
+            try { state.isInIframe = (window.self !== window.top); } catch (e) { state.isInIframe = true; }
+            const savedHaptic = localStorage.getItem(STORAGE_HAPTIC);
+            state.hapticsEnabled = savedHaptic === null ? true : savedHaptic === 'true';
+
+            updateHapticUI();
+            loadHistory();
+            checkEnvironment();
+            renderDiagnostics();
+            bindEvents();
+            updateCapacity();
+            lucide.createIcons();
+        }
+
+        function checkEnvironment() {
+            const banner = el('envBanner');
+            if (!state.isNfcSupported || state.isInIframe || !state.isHttps) {
+                banner.classList.remove('hidden');
+                if (state.isInIframe && state.isNfcSupported) {
+                    el('envBannerTitle').textContent = 'iframe内で表示されています';
+                    el('envBannerDesc').innerHTML = '埋め込み枠内ではNFC権限が自動で拒否されます。実機で使う場合は<strong>HTTPSで直接URLを開いて</strong>ください。';
+                }
+            }
+        }
+
+        function bindEvents() {
+            // ナビゲーション
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    triggerHaptic('tap');
+                    switchTab(btn.dataset.tab);
+                });
+            });
+
+            // ヘッダートグル
+            el('hapticToggleBtn').addEventListener('click', () => {
+                state.hapticsEnabled = !state.hapticsEnabled;
+                localStorage.setItem(STORAGE_HAPTIC, String(state.hapticsEnabled));
+                updateHapticUI();
+                if (state.hapticsEnabled) triggerHaptic('tap');
+                showToast(state.hapticsEnabled ? 'バイブレーションをONにしました' : 'バイブレーションをOFFにしました');
+            });
+
+            el('demoToggleBtn').addEventListener('click', () => {
+                triggerHaptic('tap');
+                state.isDemoMode = !state.isDemoMode;
+                el('demoDot').className = state.isDemoMode ? 'w-2 h-2 rounded-full bg-voton-royal animate-pulse' : 'w-2 h-2 rounded-full bg-amber-500';
+                el('demoToggleBtn').classList.toggle('bg-voton-soft', state.isDemoMode);
+                el('demoToggleBtn').classList.toggle('border-blue-300', state.isDemoMode);
+                el('demoReadPanel').classList.toggle('hidden', !state.isDemoMode);
+                showToast(state.isDemoMode ? 'デモモードを有効にしました' : 'デモモードを終了しました', 'sparkles');
+            });
+
+            // 読み取り
+            el('continuousToggle').addEventListener('change', e => {
+                state.continuous = e.target.checked;
+                triggerHaptic('tap');
+            });
+            el('startReadBtn').addEventListener('click', startReading);
+            el('stopReadBtn').addEventListener('click', stopReading);
+            document.querySelectorAll('.demo-scan-btn').forEach(btn => {
+                btn.addEventListener('click', () => runDemoScan(btn.dataset.demo));
+            });
+
+            el('copyAllBtn').addEventListener('click', () => {
+                if (state.latestEntry) copyToClipboard(JSON.stringify(state.latestEntry, null, 2), '結果をコピーしました');
+            });
+            el('downloadJsonBtn').addEventListener('click', () => {
+                if (state.latestEntry) downloadFile(JSON.stringify(state.latestEntry, null, 2), `voton_scan_${Date.now()}.json`, 'application/json');
+            });
+            el('favLatestBtn').addEventListener('click', () => {
+                if (!state.latestEntry) return;
+                toggleFavorite(state.latestEntry.id);
+                updateLatestFavIcon();
+            });
+            el('saveNoteBtn').addEventListener('click', () => {
+                if (!state.latestEntry) return;
+                const note = el('tagNoteInput').value.trim();
+                const target = state.history.find(h => h.id === state.latestEntry.id);
+                if (target) {
+                    target.note = note;
+                    state.latestEntry.note = note;
+                    saveHistory();
+                    renderHistory();
+                    triggerHaptic('tap');
+                    showToast('メモを保存しました', 'tag');
+                }
+            });
+
+            // 書き込み
+            document.querySelectorAll('.wtype-btn').forEach(b => b.addEventListener('click', () => {
+                triggerHaptic('tap');
+                setWriteType(b.dataset.wtype);
+            }));
+            document.querySelectorAll('.tpl-btn').forEach(b => b.addEventListener('click', () => {
+                triggerHaptic('tap');
+                applyTemplate(b.dataset.tpl);
+            }));
+            document.querySelectorAll('.w-input').forEach(inp => inp.addEventListener('input', updateCapacity));
+            el('startWriteBtn').addEventListener('click', startWriting);
+            el('cancelWriteBtn').addEventListener('click', () => {
+                if (state.writeAbort) state.writeAbort.abort();
+                el('writeOverlay').classList.add('hidden');
+            });
+
+            // 履歴
+            el('historySearch').addEventListener('input', e => {
+                state.historySearch = e.target.value.trim().toLowerCase();
+                renderHistory();
+            });
+            document.querySelectorAll('.hfilter-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    triggerHaptic('tap');
+                    state.historyFilter = btn.dataset.hfilter;
+                    document.querySelectorAll('.hfilter-btn').forEach(b => {
+                        b.className = b.dataset.hfilter === state.historyFilter
+                            ? 'hfilter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-voton-deep text-white flex items-center gap-1'
+                            : 'hfilter-btn px-3 py-1 rounded-lg text-xs font-semibold bg-kinari-surface text-kinari-dark flex items-center gap-1';
+                    });
+                    renderHistory();
+                });
+            });
+            el('exportJsonBtn').addEventListener('click', () => {
+                if (!state.history.length) return showToast('履歴がありません');
+                downloadFile(JSON.stringify(state.history, null, 2), `voton_history_${todayStr()}.json`, 'application/json');
+            });
+            el('exportCsvBtn').addEventListener('click', exportHistoryCsv);
+            el('clearHistoryBtn').addEventListener('click', () => {
+                if (!state.history.length) return;
+                state.history = [];
+                saveHistory();
+                renderHistory();
+                triggerHaptic('tap');
+                showToast('履歴をすべて削除しました', 'trash-2');
+            });
+
+            // ツール：Text ⇄ Hex
+            el('convText').addEventListener('input', () => {
+                const bytes = new TextEncoder().encode(el('convText').value);
+                el('convHex').value = bytesToHex(bytes);
+            });
+            el('convHex').addEventListener('input', () => {
+                try {
+                    const bytes = hexToBytes(el('convHex').value);
+                    el('convText').value = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+                } catch (e) {}
+            });
+
+            // ツール：UIDフォーマッター
+            el('uidInput').addEventListener('input', e => {
+                const clean = e.target.value.replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+                if (!clean) {
+                    el('uidColonUpper').textContent = '--';
+                    el('uidSpace').textContent = '--';
+                    el('uidReversed').textContent = '--';
+                    return;
+                }
+                const pairs = clean.match(/.{1,2}/g) || [];
+                el('uidColonUpper').textContent = pairs.join(':');
+                el('uidSpace').textContent = pairs.join(' ');
+                el('uidReversed').textContent = [...pairs].reverse().join(':');
+            });
+
+            // ツール：バイブテスト
+            document.querySelectorAll('.vtest-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    if (!state.isVibSupported) return showToast('この端末はVibration API非対応です', 'alert-circle');
+                    if (!state.hapticsEnabled) return showToast('右上の振動ボタンをONにしてください', 'vibrate-off');
+                    triggerHaptic(btn.dataset.vtest);
+                });
+            });
+        }
+
+        function switchTab(tab) {
+            ['read', 'write', 'history', 'tools'].forEach(k => {
+                el(`tab-${k}`).classList.toggle('hidden', k !== tab);
+            });
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.toggle('tab-active', btn.dataset.tab === tab);
+            });
+        }
+
+        /**
+         * 読み取り処理
+         */
+        async function startReading() {
+            if (state.isDemoMode) return runDemoScan('texturl');
+            if (!state.isNfcSupported) {
+                triggerHaptic('error');
+                showToast('Web NFC非対応です。右上のデモをお試しください', 'alert-triangle');
+                return;
+            }
+            setReadUI('scanning');
+            triggerHaptic('tap');
+            try {
+                state.scanAbort = new AbortController();
+                const ndef = new NDEFReader();
+                await ndef.scan({ signal: state.scanAbort.signal });
+                ndef.onreadingerror = () => {
+                    triggerHaptic('error');
+                    setReadUI('error', '読み取りに失敗しました。もう一度かざしてください。');
+                };
+                ndef.onreading = ({ message, serialNumber }) => {
+                    const records = Array.from(message.records || []).map(normalizeRecord);
+                    handleReadSuccess(serialNumber || '不明', records, false);
+                    if (!state.continuous && state.scanAbort) {
+                        state.scanAbort.abort();
+                        state.scanAbort = null;
+                    }
+                };
+            } catch (err) {
+                if (err.name === 'AbortError') return setReadUI('idle');
+                triggerHaptic('error');
+                const isPerm = /permission|denied|notallowed/i.test(err.message + ' ' + err.name);
+                setReadUI('error', `エラー: ${err.message}`, isPerm);
+            }
+        }
+
+        function stopReading() {
+            if (state.scanAbort) {
+                state.scanAbort.abort();
+                state.scanAbort = null;
+            }
+            setReadUI('idle');
+            triggerHaptic('tap');
+        }
+
+        function runDemoScan(kind) {
+            setReadUI('scanning');
+            setTimeout(() => {
+                const enc = new TextEncoder();
+                if (kind === 'texturl') {
+                    handleReadSuccess('04:A1:B2:C3:D4:E5:80', [
+                        normalizeRecord({ recordType: 'text', lang: 'ja', data: enc.encode('Voton NFC-Unlimited テストタグ') }),
+                        normalizeRecord({ recordType: 'url', data: enc.encode('https://example.com') })
+                    ], true);
+                } else if (kind === 'empty') {
+                    handleReadSuccess('04:3C:9F:12:7B:64:80', [], true);
+                } else {
+                    const raw = new Uint8Array([0x56, 0x6F, 0x74, 0x6F, 0x6E, 0x00, 0xFF, 0xDE, 0xAD, 0xBE, 0xEF, 0x20, 0x4E, 0x46, 0x43]);
+                    handleReadSuccess('53:88:1F:9A:00:A9:FF', [
+                        normalizeRecord({ recordType: 'unknown', mediaType: 'application/octet-stream', id: 'raw-01', data: raw })
+                    ], true);
+                }
+            }, 400);
+        }
+
+        function handleReadSuccess(uid, records, isDemo) {
+            triggerHaptic('read');
+            state.scanCount += 1;
+            el('scanCount').textContent = state.scanCount;
+
+            const entry = {
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                action: 'read',
+                serialNumber: uid,
+                timestamp: new Date().toISOString(),
+                isDemo,
+                favorite: false,
+                note: '',
+                records
+            };
+            state.latestEntry = entry;
+            addHistory(entry);
+
+            setReadUI(state.continuous && !isDemo ? 'scanning' : 'success');
+            el('readResultArea').classList.remove('hidden');
+            el('resultUid').textContent = uid;
+            el('readTimeBadge').textContent = new Date().toLocaleTimeString('ja-JP');
+            el('tagNoteInput').value = '';
+            updateLatestFavIcon();
+
+            const isEmpty = records.length === 0;
+            el('emptyNdefNotice').classList.toggle('hidden', !isEmpty);
+            const container = el('recordsContainer');
+            container.innerHTML = '';
+            records.forEach((rec, i) => container.appendChild(createRecordCard(rec, i)));
+            lucide.createIcons();
+            showToast(isEmpty ? '空タグ（UIDのみ）を読み取りました' : 'NFCタグを読み取りました', 'check-circle-2');
+        }
+
+        function createRecordCard(rec, idx) {
+            const card = document.createElement('div');
+            card.className = 'card-kinari rounded-2xl p-4 space-y-2.5';
+            const isUrl = (rec.recordType === 'url' || rec.recordType === 'absolute-url') && /^https?:\/\//i.test(rec.data);
+            const isBinary = rec.decodeFailed || !['text', 'url', 'absolute-url', 'mime'].includes(rec.recordType);
+
+            card.innerHTML = `
+                <div class="flex items-start justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-voton-soft text-voton-deep border border-blue-100">${esc(rec.recordType)}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-kinari-surface text-kinari-dark">${rec.byteLength} bytes</span>
+                        ${rec.mediaType ? `<span class="text-[10px] font-mono text-kinari-muted">${esc(rec.mediaType)}</span>` : ''}
+                        ${rec.id ? `<span class="text-[10px] font-mono text-kinari-muted">id:${esc(rec.id)}</span>` : ''}
+                    </div>
+                    ${isUrl ? `<a href="${esc(rec.data)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-voton-royal text-white text-[10px] font-semibold shrink-0 flex items-center gap-1"><i data-lucide="external-link" class="w-3 h-3"></i>開く</a>` : ''}
+                </div>
+                <div class="bg-kinari-bg rounded-xl p-3 border border-kinari-border/70">
+                    <div class="text-[10px] font-semibold text-kinari-muted mb-0.5">${isBinary ? 'UTF-8デコード試み' : 'デコード結果'}</div>
+                    <div class="text-sm font-medium text-kinari-dark break-all whitespace-pre-wrap">${esc(isBinary ? (rec.utf8Attempt || '(表示不可)') : (rec.data || '(空)'))}</div>
+                </div>
+                <div class="bg-[#0F172A] rounded-xl p-3 text-slate-100">
+                    <div class="flex justify-between items-center mb-1">
+                        <span class="text-[10px] font-semibold text-blue-300">HEX DUMP</span>
+                        <button type="button" class="copy-hex text-[10px] text-blue-200 hover:text-white font-semibold">コピー</button>
+                    </div>
+                    <pre class="text-[11px] font-mono text-emerald-300 overflow-x-auto custom-scroll whitespace-pre-wrap break-all">${esc(rec.hex || '(空)')}</pre>
+                </div>
+                <div class="bg-kinari-surface rounded-xl p-2.5 border border-kinari-border/60">
+                    <div class="text-[10px] font-semibold text-kinari-muted mb-0.5">ASCII PREVIEW</div>
+                    <pre class="text-[11px] font-mono text-kinari-dark overflow-x-auto custom-scroll whitespace-pre-wrap break-all">${esc(rec.ascii || '(空)')}</pre>
+                </div>
+            `;
+            card.querySelector('.copy-hex').addEventListener('click', () => copyToClipboard(rec.hex, 'Hexをコピーしました'));
+            return card;
+        }
+
+        function setReadUI(status, msg = '', permHint = false) {
+            el('radar1').classList.toggle('hidden', status !== 'scanning');
+            el('radar2').classList.toggle('hidden', status !== 'scanning');
+            el('permissionErrorBox').classList.toggle('hidden', !permHint);
+            el('startReadBtn').classList.toggle('hidden', status === 'scanning');
+            el('stopReadBtn').classList.toggle('hidden', status !== 'scanning');
+
+            const circle = el('scanCircle');
+            const title = el('readTitle');
+            const desc = el('readDesc');
+
+            if (status === 'scanning') {
+                circle.className = 'relative z-10 w-20 h-20 rounded-full bg-voton-royal text-white border-4 border-white shadow-lg flex items-center justify-center transition-all';
+                title.textContent = state.continuous ? '連続スキャン中...' : 'スキャン中...';
+                desc.textContent = 'NFCタグをスマホの背面にかざしてください';
+            } else if (status === 'success') {
+                circle.className = 'relative z-10 w-20 h-20 rounded-full bg-emerald-600 text-white border-4 border-white shadow-lg flex items-center justify-center transition-all';
+                title.textContent = '読み取り成功！';
+                desc.textContent = '下に結果を表示しています。';
+            } else if (status === 'error') {
+                circle.className = 'relative z-10 w-20 h-20 rounded-full bg-rose-600 text-white border-4 border-white shadow-lg flex items-center justify-center transition-all';
+                title.textContent = '読み取りエラー';
+                desc.textContent = msg;
+            } else {
+                circle.className = 'relative z-10 w-20 h-20 rounded-full bg-kinari-surface text-voton-deep border-4 border-white shadow-md flex items-center justify-center transition-all';
+                title.textContent = 'スキャン待機中';
+                desc.textContent = 'ボタンを押してNFCタグをスマホの背面にかざしてください';
+            }
+        }
+
+        /**
+         * 書き込み処理（6種類）
+         */
+        function setWriteType(type) {
+            state.writeType = type;
+            document.querySelectorAll('.wtype-btn').forEach(b => {
+                b.className = b.dataset.wtype === type
+                    ? 'wtype-btn py-2 rounded-xl text-xs font-semibold bg-white text-voton-deep shadow-sm transition-all'
+                    : 'wtype-btn py-2 rounded-xl text-xs font-semibold text-kinari-muted hover:text-voton-deep transition-all';
+            });
+            el('wMimeBox').classList.toggle('hidden', type !== 'mime');
+            el('wWifiBox').classList.toggle('hidden', type !== 'wifi');
+            el('wVcardBox').classList.toggle('hidden', type !== 'vcard');
+            el('wStandardBox').classList.toggle('hidden', type === 'wifi' || type === 'vcard');
+
+            const labels = {
+                text: '書き込むテキスト',
+                url: '書き込むURL（https://...）',
+                mime: 'MIMEデータ（JSON等）',
+                hex: 'Hexバイト列（スペース区切り可）'
+            };
+            if (labels[type]) el('wLabel').textContent = labels[type];
+            updateCapacity();
+        }
+
+        function applyTemplate(tpl) {
+            setWriteType(tpl === 'json' ? 'mime' : tpl);
+            if (tpl === 'text') el('wText').value = 'こんにちは！Voton NFC-Unlimited のテストタグです。';
+            if (tpl === 'url') el('wText').value = 'https://example.com';
+            if (tpl === 'json') {
+                el('wMimeType').value = 'application/json';
+                el('wText').value = JSON.stringify({ app: 'Voton', ok: true }, null, 2);
+            }
+            if (tpl === 'wifi') {
+                el('wifiSsid').value = 'Voton-Guest-WiFi';
+                el('wifiPass').value = 'pass1234';
+                el('wifiAuth').value = 'WPA';
+            }
+            if (tpl === 'vcard') {
+                el('vcName').value = '山田 太郎';
+                el('vcTel').value = '090-1234-5678';
+                el('vcEmail').value = 'taro@example.com';
+            }
+            updateCapacity();
+        }
+
+        function buildWritePayload() {
+            const enc = new TextEncoder();
+            const t = state.writeType;
+            if (t === 'wifi') {
+                const ssid = el('wifiSsid').value.trim();
+                if (!ssid) throw new Error('SSIDを入力してください');
+                const str = `WIFI:T:${el('wifiAuth').value};S:${ssid};P:${el('wifiPass').value};;`;
+                const bytes = enc.encode(str);
+                return { record: { recordType: 'text', data: str }, bytes };
+            }
+            if (t === 'vcard') {
+                const name = el('vcName').value.trim();
+                if (!name) throw new Error('氏名を入力してください');
+                const str = `BEGIN:VCARD\nVERSION:3.0\nFN:${name}\nTEL:${el('vcTel').value.trim()}\nEMAIL:${el('vcEmail').value.trim()}\nEND:VCARD`;
+                const bytes = enc.encode(str);
+                return { record: { recordType: 'mime', mediaType: 'text/vcard', data: bytes }, bytes };
+            }
+            const val = el('wText').value.trim();
+            if (!val) throw new Error('書き込む内容を入力してください');
+            if (t === 'hex') {
+                const bytes = hexToBytes(val);
+                return { record: { recordType: 'unknown', data: bytes }, bytes };
+            }
+            if (t === 'mime') {
+                const bytes = enc.encode(val);
+                return { record: { recordType: 'mime', mediaType: el('wMimeType').value.trim() || 'application/octet-stream', data: bytes }, bytes };
+            }
+            if (t === 'url' && !/^https?:\/\//i.test(val)) throw new Error('URLは http:// または https:// で始めてください');
+            return { record: { recordType: t, data: val }, bytes: enc.encode(val) };
+        }
+
+        function updateCapacity() {
+            let size = 0;
+            try {
+                if (state.writeType === 'hex') size = Math.floor(el('wText').value.replace(/[^0-9a-fA-F]/g, '').length / 2);
+                else if (state.writeType === 'wifi') size = new TextEncoder().encode(`WIFI:T:${el('wifiAuth').value};S:${el('wifiSsid').value};P:${el('wifiPass').value};;`).length;
+                else if (state.writeType === 'vcard') size = new TextEncoder().encode(`BEGIN:VCARD\nVERSION:3.0\nFN:${el('vcName').value}\nTEL:${el('vcTel').value}\nEMAIL:${el('vcEmail').value}\nEND:VCARD`).length;
+                else size = new TextEncoder().encode(el('wText').value).length;
+            } catch (e) {}
+            const pct = Math.min(100, Math.round((size / NTAG213_CAPACITY) * 100));
+            el('capacityText').textContent = `${size} / ${NTAG213_CAPACITY} bytes (NTAG213目安)`;
+            const bar = el('capacityBar');
+            bar.style.width = `${pct}%`;
+            bar.className = size > NTAG213_CAPACITY ? 'h-full rounded-full bg-rose-500 transition-all' : (size > 110 ? 'h-full rounded-full bg-amber-500 transition-all' : 'h-full rounded-full bg-voton-royal transition-all');
+        }
+
+        async function startWriting() {
+            let payload;
+            try { payload = buildWritePayload(); }
+            catch (e) { triggerHaptic('error'); return showToast(e.message, 'alert-circle'); }
+
+            const norm = normalizeRecord({ ...payload.record, data: payload.bytes });
+
+            if (state.isDemoMode) {
+                triggerHaptic('write');
+                addHistory({ id: `${Date.now()}`, action: 'write', serialNumber: 'DEMO-WRITE', timestamp: new Date().toISOString(), isDemo: true, favorite: false, note: '', records: [norm] });
+                showWriteStatus(true, 'デモ書き込み完了', '履歴に保存しました。');
+                return showToast('デモ書き込み完了', 'check-circle-2');
+            }
+            if (!state.isNfcSupported) {
+                triggerHaptic('error');
+                return showToast('Web NFC非対応環境です', 'alert-triangle');
+            }
+
+            el('writeOverlay').classList.remove('hidden');
+            state.writeAbort = new AbortController();
+            try {
+                const ndef = new NDEFReader();
+                await ndef.write({ records: [payload.record] }, { signal: state.writeAbort.signal });
+                el('writeOverlay').classList.add('hidden');
+                triggerHaptic('write');
+                addHistory({ id: `${Date.now()}`, action: 'write', serialNumber: '書き込み完了', timestamp: new Date().toISOString(), isDemo: false, favorite: false, note: '', records: [norm] });
+                showWriteStatus(true, '書き込み完了', 'NFCタグにデータを記録しました。');
+            } catch (err) {
+                el('writeOverlay').classList.add('hidden');
+                if (err.name === 'AbortError') return;
+                triggerHaptic('error');
+                showWriteStatus(false, '書き込みエラー', err.message || '書き込みに失敗しました');
+            }
+        }
+
+        function showWriteStatus(ok, title, desc) {
+            const card = el('writeStatusCard');
+            card.className = ok
+                ? 'rounded-2xl p-4 border border-emerald-200 bg-emerald-50 text-emerald-900 text-xs animate-fade-in'
+                : 'rounded-2xl p-4 border border-rose-200 bg-rose-50 text-rose-900 text-xs animate-fade-in';
+            card.innerHTML = `<p class="font-bold text-sm mb-0.5">${esc(title)}</p><p>${esc(desc)}</p>`;
+            card.classList.remove('hidden');
+        }
+
+        /**
+         * 履歴管理
+         */
+        function addHistory(entry) {
+            state.history.unshift(entry);
+            if (state.history.length > MAX_HISTORY) state.history = state.history.slice(0, MAX_HISTORY);
+            saveHistory();
+            renderHistory();
+        }
+        function toggleFavorite(id) {
+            const item = state.history.find(h => h.id === id);
+            if (item) {
+                item.favorite = !item.favorite;
+                saveHistory();
+                renderHistory();
+                triggerHaptic('tap');
+            }
+        }
+        function updateLatestFavIcon() {
+            if (!state.latestEntry) return;
+            const item = state.history.find(h => h.id === state.latestEntry.id);
+            const active = item && item.favorite;
+            el('favLatestBtn').classList.toggle('text-amber-500', !!active);
+            el('favLatestBtn').classList.toggle('bg-amber-50', !!active);
+        }
+        function saveHistory() {
+            try { localStorage.setItem(STORAGE_HISTORY, JSON.stringify(state.history)); } catch (e) {}
+        }
+        function loadHistory() {
+            try { state.history = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]'); } catch (e) { state.history = []; }
+            renderHistory();
+        }
+        function renderHistory() {
+            const badge = el('historyBadge');
+            badge.textContent = state.history.length > 99 ? '99+' : state.history.length;
+            badge.classList.toggle('hidden', state.history.length === 0);
+
+            const filtered = state.history.filter(item => {
+                if (state.historyFilter === 'read' && item.action !== 'read') return false;
+                if (state.historyFilter === 'write' && item.action !== 'write') return false;
+                if (state.historyFilter === 'fav' && !item.favorite) return false;
+                if (state.historySearch && !JSON.stringify(item).toLowerCase().includes(state.historySearch)) return false;
+                return true;
+            });
+
+            const list = el('historyList');
+            list.innerHTML = '';
+            el('historyEmpty').classList.toggle('hidden', filtered.length > 0);
+
+            filtered.forEach(item => {
+                const first = item.records && item.records[0];
+                const preview = first ? (first.data || first.hex || '(バイナリ)') : '(空データ / UIDのみ)';
+                const card = document.createElement('div');
+                card.className = 'card-kinari rounded-2xl p-3.5 space-y-1.5';
+                card.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="flex items-center gap-1.5">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${item.action === 'read' ? 'bg-voton-soft text-voton-deep' : 'bg-emerald-50 text-emerald-700'}">${item.action === 'read' ? '読取' : '書込'}</span>
+                            ${item.isDemo ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 font-bold">DEMO</span>' : ''}
+                            ${item.note ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-kinari-surface text-voton-deep font-semibold">${esc(item.note)}</span>` : ''}
+                        </div>
+                        <span class="text-[10px] text-kinari-muted font-mono">${new Date(item.timestamp).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</span>
+                    </div>
+                    <p class="text-xs font-medium text-kinari-dark truncate">${esc(preview)}</p>
+                    <div class="flex items-center justify-between text-[11px] text-kinari-muted pt-1">
+                        <code class="font-mono truncate">UID: ${esc(item.serialNumber)}</code>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" class="h-fav p-1 ${item.favorite ? 'text-amber-500' : 'text-kinari-muted'}"><i data-lucide="star" class="w-3.5 h-3.5"></i></button>
+                            <button type="button" class="h-del p-1 text-kinari-muted hover:text-rose-600"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                        </div>
+                    </div>
+                `;
+                card.querySelector('.h-fav').addEventListener('click', () => toggleFavorite(item.id));
+                card.querySelector('.h-del').addEventListener('click', () => {
+                    state.history = state.history.filter(h => h.id !== item.id);
+                    saveHistory();
+                    renderHistory();
+                    triggerHaptic('tap');
+                });
+                list.appendChild(card);
+            });
+            lucide.createIcons();
+        }
+
+        function exportHistoryCsv() {
+            if (!state.history.length) return showToast('履歴がありません');
+            const rows = [['Timestamp', 'Action', 'UID', 'Favorite', 'Note', 'Data/Hex']];
+            state.history.forEach(h => {
+                const first = h.records && h.records[0];
+                rows.push([
+                    h.timestamp, h.action, h.serialNumber, h.favorite ? 'YES' : 'NO', h.note || '',
+                    first ? (first.data || first.hex || '') : ''
+                ]);
+            });
+            const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+            downloadFile('\uFEFF' + csv, `voton_history_${todayStr()}.csv`, 'text/csv;charset=utf-8;');
+        }
+
+        /**
+         * 環境診断
+         */
+        function renderDiagnostics() {
+            const vibBadge = el('vibSupportBadge');
+            vibBadge.textContent = state.isVibSupported ? '対応端末' : '非対応';
+            vibBadge.className = state.isVibSupported
+                ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700'
+                : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700';
+
+            const checks = [
+                { label: 'Web NFC API (NDEFReader)', ok: state.isNfcSupported },
+                { label: 'HTTPS / localhost セキュア接続', ok: state.isHttps },
+                { label: 'iframe 外での直接表示', ok: !state.isInIframe },
+                { label: 'Vibration API (バイブレーション)', ok: state.isVibSupported }
+            ];
+            el('diagList').innerHTML = checks.map(c => `
+                <div class="flex items-center justify-between bg-kinari-bg px-3 py-2 rounded-xl border border-kinari-border/70">
+                    <span class="text-kinari-dark">${c.label}</span>
+                    <span class="font-bold ${c.ok ? 'text-emerald-700' : 'text-rose-600'}">${c.ok ? 'OK' : '非対応/制限あり'}</span>
+                </div>
+            `).join('');
+        }
+
+        /**
+         * ユーティリティ
+         */
+        function normalizeRecord(rec) {
+            const dv = rec.data;
+            const bytes = dv instanceof Uint8Array ? dv : (ArrayBuffer.isView(dv) ? new Uint8Array(dv.buffer, dv.byteOffset, dv.byteLength) : (dv instanceof ArrayBuffer ? new Uint8Array(dv) : new Uint8Array(0)));
+            const hex = bytesToHex(bytes);
+            const ascii = Array.from(bytes).map(b => (b >= 0x20 && b <= 0x7E) ? String.fromCharCode(b) : '.').join('');
+            let utf8Attempt = '';
+            try { utf8Attempt = new TextDecoder('utf-8', { fatal: false }).decode(bytes); } catch (e) {}
+            const recordType = rec.recordType || 'unknown';
+            let decodeFailed = !['text', 'url', 'absolute-url', 'mime'].includes(recordType);
+            if (!decodeFailed && /[\uFFFD\x00-\x08\x0B\x0C\x0E-\x1F]/.test(utf8Attempt)) decodeFailed = true;
+
+            return {
+                recordType,
+                mediaType: rec.mediaType || null,
+                id: rec.id || null,
+                byteLength: bytes.length,
+                hex,
+                ascii,
+                utf8Attempt,
+                data: utf8Attempt,
+                decodeFailed
+            };
+        }
+
+        function bytesToHex(bytes) {
+            return Array.from(bytes).map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+        }
+        function hexToBytes(str) {
+            const cleaned = str.replace(/0x/gi, '').replace(/[^0-9a-fA-F]/g, '');
+            if (cleaned.length % 2 !== 0) throw new Error('Hexは偶数桁で入力してください');
+            const out = new Uint8Array(cleaned.length / 2);
+            for (let i = 0; i < cleaned.length; i += 2) out[i / 2] = parseInt(cleaned.substr(i, 2), 16);
+            return out;
+        }
+        function esc(s) {
+            return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        }
+        function todayStr() { return new Date().toISOString().slice(0, 10); }
+        function copyTextById(id, msg) { copyToClipboard(el(id).textContent, msg); }
+        function copyToClipboard(text, msg = 'コピーしました') {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); triggerHaptic('tap'); showToast(msg, 'copy'); }
+            catch (e) { showToast('コピーに失敗しました', 'alert-circle'); }
+            document.body.removeChild(ta);
+        }
+        function downloadFile(content, filename, mime) {
+            const blob = new Blob([content], { type: mime });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        let toastTimer = null;
+        function showToast(msg, icon = 'info') {
+            el('toastMsg').textContent = msg;
+            el('toastIcon').setAttribute('data-lucide', icon);
+            lucide.createIcons();
+            const t = el('toast');
+            t.classList.remove('opacity-0', '-translate-y-2');
+            t.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                t.classList.remove('opacity-100', 'translate-y-0');
+                t.classList.add('opacity-0', '-translate-y-2');
+            }, 2200);
+        }
+
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
